@@ -37,6 +37,7 @@ private struct InvoiceUpdatePayload: Encodable {
 struct InvoiceService {
     private var client: SupabaseClient { SupabaseManager.shared.client }
     private var materialService = MaterialService()
+    private var paymentService = PaymentService()
 
     func fetchInvoices() async throws -> [Invoice] {
         let invoices: [Invoice] = try await client
@@ -439,36 +440,64 @@ extension InvoiceService {
         invoice: Invoice,
         amount: Double,
         method: String,
-        notes: String
+        notes: String,
+        profile: Profile
     ) async throws -> Invoice {
         guard amount > 0 else {
             throw InvoiceServiceError.message("Số tiền thanh toán phải lớn hơn 0.")
         }
 
+        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let now = Formatters.nowIso()
         let payment = PaymentResult(
             paid: invoice.paidValue + amount,
             total: invoice.totalValue
         )
+
+        // Ghi lịch sử trước, nếu cập nhật hóa đơn lỗi thì xoá lại dòng lịch sử.
+        let record = try await paymentService.createPaymentRecord(
+            PaymentRecordInsert(
+                invoiceId: invoice.id,
+                stockInId: nil,
+                documentNumber: invoice.invoiceNumber,
+                counterpartyName: invoice.customerName,
+                amount: amount,
+                method: method,
+                notes: trimmedNotes,
+                totalAmount: invoice.totalValue,
+                paidAmountAfter: payment.paid,
+                remainingAfter: payment.remaining,
+                paymentStatusAfter: payment.status,
+                paidBy: profile.id,
+                paidByName: profile.displayName,
+                paidAt: now,
+                createdAt: now
+            )
+        )
+
         let payload = InvoicePaymentPayload(
             paidAmount: payment.paid,
             remainingAmount: payment.remaining,
             paymentStatus: payment.status,
             paymentMethod: method,
-            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? (invoice.notes ?? "")
-                : notes.trimmingCharacters(in: .whitespacesAndNewlines),
-            updatedAt: Formatters.nowIso()
+            notes: trimmedNotes.isEmpty ? (invoice.notes ?? "") : trimmedNotes,
+            updatedAt: now
         )
 
-        let updated: Invoice = try await client
-            .from("invoices")
-            .update(payload)
-            .eq("_id", value: invoice.id)
-            .select()
-            .single()
-            .execute()
-            .value
-        return updated
+        do {
+            let updated: Invoice = try await client
+                .from("invoices")
+                .update(payload)
+                .eq("_id", value: invoice.id)
+                .select()
+                .single()
+                .execute()
+                .value
+            return updated
+        } catch {
+            try? await paymentService.deletePaymentRecord(id: record.id)
+            throw error
+        }
     }
 }
 

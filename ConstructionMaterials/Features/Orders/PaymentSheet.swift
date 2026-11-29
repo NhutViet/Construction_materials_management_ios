@@ -5,6 +5,7 @@ struct PaymentSheet: View {
     let onPaid: (Invoice) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var auth: AuthStore
     @State private var amount: Double
     @State private var method = "cash"
     @State private var notes = ""
@@ -87,6 +88,10 @@ struct PaymentSheet: View {
             error = "Số tiền không được vượt quá số còn lại."
             return
         }
+        guard let profile = auth.profile else {
+            error = "Phiên đăng nhập không hợp lệ."
+            return
+        }
 
         error = nil
         isSaving = true
@@ -96,7 +101,8 @@ struct PaymentSheet: View {
                     invoice: invoice,
                     amount: amount,
                     method: method,
-                    notes: notes
+                    notes: notes,
+                    profile: profile
                 )
                 onPaid(updated)
                 dismiss()

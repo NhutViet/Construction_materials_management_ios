@@ -5,7 +5,9 @@ struct StockInPaymentSheet: View {
     let onPaid: (StockIn) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var auth: AuthStore
     @State private var amount: Double
+    @State private var method = "cash"
     @State private var notes = ""
     @State private var isSaving = false
     @State private var error: String?
@@ -33,6 +35,16 @@ struct StockInPaymentSheet: View {
 
                     FormSection(title: "Thanh toán") {
                         FormNumberRow(title: "Số tiền", value: $amount, suffix: "đ", width: 120)
+
+                        FormPickerRow(title: "Phương thức") {
+                            Picker("", selection: $method) {
+                                Text("Tiền mặt").tag("cash")
+                                Text("Chuyển khoản").tag("online")
+                                Text("Công nợ").tag("debt")
+                            }
+                            .labelsHidden()
+                            .tint(AppTheme.primary)
+                        }
 
                         FormField(
                             title: "Ghi chú",
@@ -77,6 +89,10 @@ struct StockInPaymentSheet: View {
             error = "Số tiền không được vượt quá số còn lại."
             return
         }
+        guard let profile = auth.profile else {
+            error = "Phiên đăng nhập không hợp lệ."
+            return
+        }
 
         error = nil
         isSaving = true
@@ -85,7 +101,9 @@ struct StockInPaymentSheet: View {
                 let updated = try await service.addPayment(
                     stockIn: stockIn,
                     amount: amount,
-                    notes: notes
+                    method: method,
+                    notes: notes,
+                    profile: profile
                 )
                 onPaid(updated)
                 dismiss()

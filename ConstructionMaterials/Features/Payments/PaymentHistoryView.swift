@@ -1,21 +1,14 @@
 import SwiftUI
 
 struct PaymentHistoryView: View {
-    @State private var invoices: [Invoice] = []
-    @State private var stockIns: [StockIn] = []
+    @State private var records: [PaymentRecord] = []
     @State private var searchText = ""
     @State private var filters: [String: String] = [:]
     @State private var isLoading = true
     @State private var error: String?
     @State private var showFilters = false
 
-    private let invoiceService = InvoiceService()
-    private let stockInService = StockInService()
-
-    private var entries: [PaymentHistoryEntry] {
-        invoices.map(PaymentHistoryEntry.init(invoice:))
-            + stockIns.map(PaymentHistoryEntry.init(stockIn:))
-    }
+    private let service = PaymentService()
 
     private var filterSections: [AppFilterSection] {
         [
@@ -24,67 +17,74 @@ struct PaymentHistoryView: View {
                 title: "Loại phiếu",
                 options: [
                     AppFilterOption(value: "", title: "Tất cả"),
-                    AppFilterOption(value: PaymentHistoryEntry.Kind.invoice.rawValue, title: "Đơn hàng"),
-                    AppFilterOption(value: PaymentHistoryEntry.Kind.stockIn.rawValue, title: "Nhập hàng"),
+                    AppFilterOption(value: PaymentDocumentType.invoice.rawValue, title: "Đơn hàng"),
+                    AppFilterOption(value: PaymentDocumentType.stockIn.rawValue, title: "Nhập hàng"),
                 ]
             ),
             AppFilterSection(
-                key: "payment",
-                title: "Trạng thái thanh toán",
+                key: "method",
+                title: "Phương thức",
+                options: [
+                    AppFilterOption(value: "", title: "Tất cả"),
+                    AppFilterOption(value: "cash", title: "Tiền mặt"),
+                    AppFilterOption(value: "online", title: "Chuyển khoản"),
+                    AppFilterOption(value: "debt", title: "Công nợ"),
+                ]
+            ),
+            AppFilterSection(
+                key: "status",
+                title: "Sau thanh toán",
                 options: AppPaymentFilter.options
             ),
             AppFilterSection(
                 key: "date",
-                title: "Thời gian cập nhật",
+                title: "Thời gian thanh toán",
                 options: AppFilterDateRange.options
             ),
         ]
     }
 
-    private var filteredEntries: [PaymentHistoryEntry] {
+    private var filteredRecords: [PaymentRecord] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let type = filters["type"] ?? ""
-        let payment = filters["payment"] ?? ""
+        let method = filters["method"] ?? ""
+        let status = filters["status"] ?? ""
         let dateRange = filters["date"] ?? ""
 
-        return entries
-            .filter { entry in
-                let matchesType = type.isEmpty || entry.kind.rawValue == type
-                let matchesPayment = payment.isEmpty || entry.paymentStatusValue == payment
-                let matchesDate = AppFilterDateRange.matches(entry.updatedAt, value: dateRange)
-                let matchesSearch = query.isEmpty
-                    || entry.documentNumber.localizedCaseInsensitiveContains(query)
-                    || entry.counterparty.localizedCaseInsensitiveContains(query)
-                    || (entry.phone ?? "").localizedCaseInsensitiveContains(query)
-                return matchesType && matchesPayment && matchesDate && matchesSearch
-            }
-            .sorted { ($0.updatedAt ?? "") > ($1.updatedAt ?? "") }
+        return records.filter { record in
+            let matchesType = type.isEmpty || record.documentType.rawValue == type
+            let matchesMethod = method.isEmpty || (record.method ?? "cash") == method
+            let matchesStatus = status.isEmpty || record.paymentStatusValue == status
+            let matchesDate = AppFilterDateRange.matches(record.paidAt, value: dateRange)
+            let matchesSearch = query.isEmpty
+                || record.documentNumber.localizedCaseInsensitiveContains(query)
+                || record.counterpartyValue.localizedCaseInsensitiveContains(query)
+                || (record.notes ?? "").localizedCaseInsensitiveContains(query)
+                || (record.paidByName ?? "").localizedCaseInsensitiveContains(query)
+            return matchesType && matchesMethod && matchesStatus && matchesDate && matchesSearch
+        }
     }
 
-    private var invoiceReceivable: Double {
-        invoices.filter { !$0.isCancelled }.reduce(0) { $0 + $1.remainingValue }
-    }
-
-    private var stockInPayable: Double {
-        stockIns.reduce(0) { $0 + $1.remainingValue }
-    }
-
-    private var invoiceCollected: Double {
-        invoices.reduce(0) { $0 + $1.paidValue }
+    private var invoiceReceived: Double {
+        filteredRecords
+            .filter { $0.documentType == .invoice }
+            .reduce(0) { $0 + $1.amount }
     }
 
     private var stockInPaid: Double {
-        stockIns.reduce(0) { $0 + $1.paidValue }
+        filteredRecords
+            .filter { $0.documentType == .stockIn }
+            .reduce(0) { $0 + $1.amount }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if !entries.isEmpty {
+                if !records.isEmpty {
                     summaryCard
                 }
 
-                if !entries.isEmpty {
+                if !records.isEmpty {
                     AppFilterBar(
                         sections: filterSections,
                         values: $filters,
@@ -96,27 +96,27 @@ struct PaymentHistoryView: View {
                     ErrorBanner(message: error)
                 }
 
-                if isLoading && entries.isEmpty {
+                if isLoading && records.isEmpty {
                     LoadingStateView(message: "Đang tải lịch sử thanh toán...")
-                } else if entries.isEmpty {
+                } else if records.isEmpty {
                     EmptyStateView(
                         icon: "creditcard",
-                        title: "Chưa có dữ liệu thanh toán",
-                        message: "Thanh toán của đơn hàng và phiếu nhập sẽ xuất hiện tại đây."
+                        title: "Chưa có lần thanh toán nào",
+                        message: "Mỗi lần thanh toán đơn hàng hoặc phiếu nhập sẽ được lưu tại đây."
                     )
-                } else if filteredEntries.isEmpty {
+                } else if filteredRecords.isEmpty {
                     EmptyStateView(
                         icon: "doc.text.magnifyingglass",
-                        title: "Không có khoản thanh toán phù hợp",
+                        title: "Không có lần thanh toán phù hợp",
                         message: "Thử đổi từ khóa tìm kiếm hoặc bộ lọc."
                     )
                 } else {
                     LazyVStack(spacing: 12) {
-                        ForEach(filteredEntries) { entry in
+                        ForEach(filteredRecords) { record in
                             NavigationLink {
-                                destination(for: entry)
+                                destination(for: record)
                             } label: {
-                                PaymentHistoryCard(entry: entry)
+                                PaymentRecordCard(record: record)
                             }
                             .buttonStyle(.plain)
                         }
@@ -131,10 +131,10 @@ struct PaymentHistoryView: View {
         .searchable(
             text: $searchText,
             placement: .navigationBarDrawer(displayMode: .always),
-            prompt: "Tìm mã phiếu, khách hàng, nhà cung cấp"
+            prompt: "Tìm mã phiếu, khách hàng, ghi chú"
         )
         .refreshable { await load() }
-        .task { if entries.isEmpty { await load() } }
+        .task { if records.isEmpty { await load() } }
         .onReceive(NotificationCenter.default.publisher(for: .invoicesDidChange)) { _ in
             Task { await load() }
         }
@@ -153,7 +153,7 @@ struct PaymentHistoryView: View {
         }
         .sheet(isPresented: $showFilters) {
             AppFilterSheet(
-                title: "Lọc thanh toán",
+                title: "Lọc lịch sử thanh toán",
                 sections: filterSections,
                 values: $filters
             )
@@ -161,47 +161,30 @@ struct PaymentHistoryView: View {
     }
 
     private var summaryCard: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                PaymentSummaryMetric(
-                    title: "Phải thu",
-                    value: Formatters.money(invoiceReceivable),
-                    icon: "arrow.down.left.circle.fill",
-                    color: AppTheme.danger
-                )
-                PaymentSummaryMetric(
-                    title: "Phải trả",
-                    value: Formatters.money(stockInPayable),
-                    icon: "arrow.up.right.circle.fill",
-                    color: AppTheme.warning
-                )
-            }
-
-            HStack(spacing: 10) {
-                PaymentSummaryMetric(
-                    title: "Đã thu",
-                    value: Formatters.money(invoiceCollected),
-                    icon: "checkmark.circle.fill",
-                    color: AppTheme.success
-                )
-                PaymentSummaryMetric(
-                    title: "Đã trả",
-                    value: Formatters.money(stockInPaid),
-                    icon: "checkmark.circle.fill",
-                    color: AppTheme.info
-                )
-            }
+        HStack(spacing: 10) {
+            PaymentSummaryMetric(
+                title: "Đã thu",
+                value: Formatters.money(invoiceReceived),
+                icon: "arrow.down.left.circle.fill",
+                color: AppTheme.success
+            )
+            PaymentSummaryMetric(
+                title: "Đã trả",
+                value: Formatters.money(stockInPaid),
+                icon: "arrow.up.right.circle.fill",
+                color: AppTheme.warning
+            )
         }
         .appCard()
     }
 
     @ViewBuilder
-    private func destination(for entry: PaymentHistoryEntry) -> some View {
-        switch entry.kind {
+    private func destination(for record: PaymentRecord) -> some View {
+        switch record.documentType {
         case .invoice:
-            OrderDetailView(invoiceId: entry.documentId)
+            OrderDetailView(invoiceId: record.documentId)
         case .stockIn:
-            StockInDetailView(stockInId: entry.documentId)
+            StockInDetailView(stockInId: record.documentId)
         }
     }
 
@@ -210,101 +193,13 @@ struct PaymentHistoryView: View {
         isLoading = true
         error = nil
         do {
-            async let invoiceTask = invoiceService.fetchInvoices()
-            async let stockInTask = stockInService.fetchStockIns()
-            invoices = try await invoiceTask
-            stockIns = try await stockInTask
+            records = try await service.fetchPaymentRecords()
         } catch {
             if !error.isCancellation {
                 self.error = error.userFacingMessage
             }
         }
         isLoading = false
-    }
-}
-
-struct PaymentHistoryEntry: Identifiable {
-    enum Kind: String {
-        case invoice
-        case stockIn
-
-        var title: String {
-            switch self {
-            case .invoice: return "Đơn hàng"
-            case .stockIn: return "Nhập hàng"
-            }
-        }
-
-        var icon: String {
-            switch self {
-            case .invoice: return "doc.text.fill"
-            case .stockIn: return "tray.and.arrow.down.fill"
-            }
-        }
-
-        var color: Color {
-            switch self {
-            case .invoice: return AppTheme.primary
-            case .stockIn: return AppTheme.info
-            }
-        }
-    }
-
-    let id: String
-    let kind: Kind
-    let documentId: String
-    let documentNumber: String
-    let counterparty: String
-    let phone: String?
-    let total: Double
-    let paid: Double
-    let remaining: Double
-    let paymentStatus: String?
-    let updatedAt: String?
-    let method: String?
-    let notes: String?
-
-    var paymentStatusValue: String { paymentStatus ?? "unpaid" }
-
-    init(invoice: Invoice) {
-        id = "invoice-\(invoice.id)"
-        kind = .invoice
-        documentId = invoice.id
-        documentNumber = invoice.invoiceNumber
-        counterparty = invoice.customerName
-        phone = invoice.customerPhone
-        total = invoice.totalValue
-        paid = invoice.paidValue
-        remaining = invoice.remainingValue
-        paymentStatus = invoice.paymentStatus
-        updatedAt = invoice.updatedAt ?? invoice.createdAt
-        method = PaymentHistoryEntry.methodText(invoice.paymentMethod)
-        notes = invoice.notes
-    }
-
-    init(stockIn: StockIn) {
-        id = "stockin-\(stockIn.id)"
-        kind = .stockIn
-        documentId = stockIn.id
-        documentNumber = stockIn.stockInNumber
-        counterparty = stockIn.supplierValue
-        phone = stockIn.supplierPhone
-        total = stockIn.totalValue
-        paid = stockIn.paidValue
-        remaining = stockIn.remainingValue
-        paymentStatus = stockIn.paymentStatus
-        updatedAt = stockIn.updatedAt ?? stockIn.receivedDate ?? stockIn.createdAt
-        method = nil
-        notes = stockIn.paymentNotes?.isEmpty == false ? stockIn.paymentNotes : stockIn.notes
-    }
-
-    private static func methodText(_ value: String?) -> String? {
-        switch value {
-        case "cash": return "Tiền mặt"
-        case "online": return "Chuyển khoản"
-        case "debt": return "Công nợ"
-        default: return nil
-        }
     }
 }
 
@@ -341,28 +236,36 @@ private struct PaymentSummaryMetric: View {
     }
 }
 
-private struct PaymentHistoryCard: View {
-    let entry: PaymentHistoryEntry
+private struct PaymentRecordCard: View {
+    let record: PaymentRecord
 
-    private var paidTitle: String {
-        entry.kind == .invoice ? "Đã thu" : "Đã trả"
+    private var typeColor: Color {
+        record.documentType == .invoice ? AppTheme.primary : AppTheme.info
+    }
+
+    private var amountColor: Color {
+        record.documentType == .invoice ? AppTheme.success : AppTheme.warning
+    }
+
+    private var amountTitle: String {
+        record.documentType == .invoice ? "Thu tiền" : "Trả NCC"
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 HStack(spacing: 8) {
-                    Image(systemName: entry.kind.icon)
+                    Image(systemName: record.documentType.icon)
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(entry.kind.color)
+                        .foregroundStyle(typeColor)
                         .frame(width: 28, height: 28)
-                        .background(entry.kind.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(typeColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.kind.title)
+                        Text(record.documentType.title)
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(entry.kind.color)
-                        Text(entry.documentNumber)
+                            .foregroundStyle(typeColor)
+                        Text(record.documentNumber)
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(AppTheme.primary)
                     }
@@ -370,47 +273,46 @@ private struct PaymentHistoryCard: View {
 
                 Spacer()
 
-                StatusChip(
-                    text: PaymentStatus.text(entry.paymentStatusValue),
-                    color: PaymentStatus.color(entry.paymentStatusValue)
-                )
-            }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.counterparty)
-                    .font(.body.weight(.semibold))
-                    .lineLimit(1)
-                if let phone = entry.phone, !phone.isEmpty {
-                    Text(phone)
-                        .font(.caption)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(amountTitle)
+                        .font(.caption2)
                         .foregroundStyle(.secondary)
+                    Text(Formatters.money(record.amount))
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(amountColor)
                 }
             }
 
+            Text(record.counterpartyValue)
+                .font(.body.weight(.semibold))
+                .lineLimit(1)
+
             HStack(spacing: 8) {
-                PaymentHistoryMetric(title: "Tổng tiền", value: Formatters.money(entry.total), color: AppTheme.primary)
-                PaymentHistoryMetric(title: paidTitle, value: Formatters.money(entry.paid), color: AppTheme.success)
+                PaymentHistoryMetric(
+                    title: "Tổng đơn",
+                    value: Formatters.money(record.totalAmount),
+                    color: AppTheme.primary
+                )
                 PaymentHistoryMetric(
                     title: "Còn lại",
-                    value: Formatters.money(entry.remaining),
-                    color: entry.remaining > 0 ? AppTheme.danger : AppTheme.success
+                    value: Formatters.money(record.remainingValue),
+                    color: record.remainingValue > 0 ? AppTheme.danger : AppTheme.success
                 )
-            }
-
-            if let notes = entry.notes, !notes.isEmpty {
-                Text(notes)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                StatusChip(
+                    text: PaymentStatus.text(record.paymentStatusValue),
+                    color: PaymentStatus.color(record.paymentStatusValue)
+                )
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
 
             HStack(spacing: 8) {
                 Label(
-                    "Cập nhật \(Formatters.dateTime(entry.updatedAt))",
+                    Formatters.dateTime(record.paidAt ?? record.createdAt),
                     systemImage: "clock"
                 )
-                if let method = entry.method, !method.isEmpty {
-                    Text("· \(method)")
+                Text("· \(record.methodText)")
+                if let name = record.paidByName, !name.isEmpty {
+                    Text("· \(name)")
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
@@ -419,6 +321,13 @@ private struct PaymentHistoryCard: View {
             }
             .font(.caption2)
             .foregroundStyle(.secondary)
+
+            if let notes = record.notes, !notes.isEmpty {
+                Text(notes)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
         }
         .appCard(padding: 14)
     }

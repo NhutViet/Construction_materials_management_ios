@@ -15,6 +15,7 @@ struct StockInService {
     private var client: SupabaseClient { SupabaseManager.shared.client }
     private var materialService = MaterialService()
     private var invoiceService = InvoiceService()
+    private var paymentService = PaymentService()
 
     func fetchStockIns() async throws -> [StockIn] {
         let stockIns: [StockIn] = try await client
@@ -238,7 +239,9 @@ extension StockInService {
     func addPayment(
         stockIn: StockIn,
         amount: Double,
-        notes: String
+        method: String,
+        notes: String,
+        profile: Profile
     ) async throws -> StockIn {
         guard amount > 0 else {
             throw StockInServiceError.message("Số tiền thanh toán phải lớn hơn 0.")
@@ -247,25 +250,53 @@ extension StockInService {
             throw StockInServiceError.message("Số tiền không được vượt quá số còn lại.")
         }
 
-        let payment = PaymentResult(paid: stockIn.paidValue + amount, total: stockIn.totalValue)
         let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let now = Formatters.nowIso()
+        let payment = PaymentResult(paid: stockIn.paidValue + amount, total: stockIn.totalValue)
+
+        // Ghi lịch sử trước, nếu cập nhật phiếu nhập lỗi thì xoá lại dòng lịch sử.
+        let record = try await paymentService.createPaymentRecord(
+            PaymentRecordInsert(
+                invoiceId: nil,
+                stockInId: stockIn.id,
+                documentNumber: stockIn.stockInNumber,
+                counterpartyName: stockIn.supplierValue,
+                amount: amount,
+                method: method,
+                notes: trimmedNotes,
+                totalAmount: stockIn.totalValue,
+                paidAmountAfter: payment.paid,
+                remainingAfter: payment.remaining,
+                paymentStatusAfter: payment.status,
+                paidBy: profile.id,
+                paidByName: profile.displayName,
+                paidAt: now,
+                createdAt: now
+            )
+        )
+
         let payload = StockInPaymentPayload(
             paidAmount: payment.paid,
             remainingAmount: payment.remaining,
             paymentStatus: payment.status,
             paymentNotes: trimmedNotes.isEmpty ? (stockIn.paymentNotes ?? "") : trimmedNotes,
-            updatedAt: Formatters.nowIso()
+            updatedAt: now
         )
 
-        let updated: StockIn = try await client
-            .from("stock_in")
-            .update(payload)
-            .eq("_id", value: stockIn.id)
-            .select()
-            .single()
-            .execute()
-            .value
-        return updated
+        do {
+            let updated: StockIn = try await client
+                .from("stock_in")
+                .update(payload)
+                .eq("_id", value: stockIn.id)
+                .select()
+                .single()
+                .execute()
+                .value
+            return updated
+        } catch {
+            try? await paymentService.deletePaymentRecord(id: record.id)
+            throw error
+        }
     }
 
     func updateStockIn(
