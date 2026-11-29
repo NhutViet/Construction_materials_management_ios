@@ -10,6 +10,7 @@ struct ConstructionMaterialsApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(auth)
+                .environment(\.locale, Locale(identifier: "vi_VN"))
                 .preferredColorScheme(preferredColorScheme)
                 .task {
                     await auth.restoreSession()
