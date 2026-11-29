@@ -22,7 +22,7 @@ struct StockInDetailView: View {
 
                 if let stockIn {
                     headerCard(stockIn)
-                    itemsCard(stockIn)
+                    itemsSection(stockIn)
                     totalsCard(stockIn)
                     infoCard(stockIn)
                 } else if isLoading {
@@ -38,7 +38,7 @@ struct StockInDetailView: View {
             .padding(AppTheme.screenPadding)
         }
         .background(AppTheme.background.ignoresSafeArea())
-        .navigationTitle(stockIn?.stockInNumber ?? "Phiếu nhập")
+        .navigationTitle("Chi tiết phiếu nhập")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .refreshable { await load() }
@@ -72,22 +72,34 @@ struct StockInDetailView: View {
     }
 
     private func headerCard(_ stockIn: StockIn) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(stockIn.stockInNumber)
-                    .font(.headline)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("PHIẾU NHẬP")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(AppTheme.primary)
+                    Text(stockIn.stockInNumber)
+                        .font(.headline)
+                }
                 Spacer()
                 StatusChip(
                     text: PaymentStatus.text(stockIn.paymentStatus),
                     color: PaymentStatus.color(stockIn.paymentStatus)
                 )
             }
-            Text(stockIn.supplierValue)
-                .font(.title3.weight(.bold))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Nhà cung cấp")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(stockIn.supplierValue)
+                    .font(.title3.weight(.bold))
+            }
+
             HStack(spacing: 12) {
                 Label(Formatters.dateTime(stockIn.receivedDate ?? stockIn.createdAt), systemImage: "calendar")
                 Spacer()
-                Text("\(stockIn.itemCount) mặt hàng")
+                Label("\(stockIn.itemCount) mặt hàng", systemImage: "shippingbox")
             }
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -96,72 +108,84 @@ struct StockInDetailView: View {
         .appCard()
     }
 
-    private func itemsCard(_ stockIn: StockIn) -> some View {
+    private func itemsSection(_ stockIn: StockIn) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Mặt hàng")
-                .font(.headline)
+            SectionHeader(title: "Mặt hàng (\(stockIn.itemCount))")
 
-            ForEach(Array(stockIn.items.enumerated()), id: \.offset) { index, item in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(item.materialName)
-                            .font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Text(Formatters.money(item.totalPrice))
-                            .font(.subheadline.weight(.bold))
-                    }
-
-                    HStack {
-                        Text("\(Formatters.number(item.quantity)) \(item.unit ?? "")")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(Formatters.money(item.unitPrice)) / \(item.unit ?? "")")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                if index < stockIn.items.count - 1 {
-                    Divider()
-                }
+            ForEach(Array(stockIn.items.enumerated()), id: \.offset) { _, item in
+                StockInItemCard(item: item)
             }
         }
-        .appCard()
     }
 
     private func totalsCard(_ stockIn: StockIn) -> some View {
-        VStack(spacing: 9) {
-            FormTotalRow(title: "Tạm tính", value: Formatters.money(stockIn.subtotal))
-            FormTotalRow(title: "Giảm giá", value: "-\(Formatters.money(stockIn.discountAmount))", color: AppTheme.warning)
-            FormTotalRow(title: "Thuế", value: Formatters.money(stockIn.taxAmount))
-            Divider()
-            FormTotalRow(title: "Tổng cộng", value: Formatters.money(stockIn.totalAmount), isTotal: true, color: AppTheme.primary)
-            FormTotalRow(title: "Đã trả", value: Formatters.money(stockIn.paidAmount), color: AppTheme.success)
-            FormTotalRow(title: "Còn nợ", value: Formatters.money(stockIn.remainingValue), color: AppTheme.danger)
-        }
-        .appCard()
-    }
-
-    private func infoCard(_ stockIn: StockIn) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Thông tin")
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Thanh toán")
                 .font(.headline)
 
-            infoRow(icon: "phone.fill", title: "Điện thoại", value: stockIn.supplierPhone?.isEmpty == false ? stockIn.supplierPhone! : "—")
-            infoRow(icon: "mappin.and.ellipse", title: "Địa chỉ", value: stockIn.supplierAddress?.isEmpty == false ? stockIn.supplierAddress! : "—")
+            VStack(spacing: 9) {
+                FormTotalRow(title: "Tạm tính", value: Formatters.money(stockIn.subtotal))
 
-            if let notes = stockIn.notes, !notes.isEmpty {
+                if (stockIn.discountAmount ?? 0) > 0 {
+                    FormTotalRow(
+                        title: "Giảm giá",
+                        value: "-\(Formatters.money(stockIn.discountAmount))",
+                        color: AppTheme.warning
+                    )
+                }
+
+                if (stockIn.taxAmount ?? 0) > 0 {
+                    FormTotalRow(title: "Thuế", value: Formatters.money(stockIn.taxAmount))
+                }
+
                 Divider()
-                Text("Ghi chú")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text(notes)
-                    .font(.footnote)
+
+                FormTotalRow(
+                    title: "Tổng cộng",
+                    value: Formatters.money(stockIn.totalAmount),
+                    isTotal: true,
+                    color: AppTheme.primary
+                )
+                FormTotalRow(title: "Đã trả", value: Formatters.money(stockIn.paidAmount), color: AppTheme.success)
+                FormTotalRow(title: "Còn nợ", value: Formatters.money(stockIn.remainingValue), color: AppTheme.danger)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .appCard()
+    }
+
+    @ViewBuilder
+    private func infoCard(_ stockIn: StockIn) -> some View {
+        let phone = stockIn.supplierPhone?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let address = stockIn.supplierAddress?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let notes = stockIn.notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        if !phone.isEmpty || !address.isEmpty || !notes.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Thông tin thêm")
+                    .font(.headline)
+
+                if !phone.isEmpty {
+                    infoRow(icon: "phone.fill", title: "Điện thoại", value: phone)
+                }
+                if !address.isEmpty {
+                    infoRow(icon: "mappin.and.ellipse", title: "Địa chỉ", value: address)
+                }
+
+                if !notes.isEmpty {
+                    if !phone.isEmpty || !address.isEmpty {
+                        Divider()
+                    }
+                    Text("Ghi chú")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(notes)
+                        .font(.footnote)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .appCard()
+        }
     }
 
     private func infoRow(icon: String, title: String, value: String) -> some View {
@@ -256,5 +280,59 @@ struct StockInDetailView: View {
             }
         }
         isDeleting = false
+    }
+}
+
+private struct StockInItemCard: View {
+    let item: StockInItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(item.materialName)
+                .font(.subheadline.weight(.semibold))
+
+            HStack(spacing: 8) {
+                StockInMetric(
+                    title: "Số lượng",
+                    value: "\(Formatters.number(item.quantity)) \(item.unitValue)",
+                    color: AppTheme.info
+                )
+                StockInMetric(
+                    title: "Đơn giá",
+                    value: Formatters.money(item.unitPrice),
+                    color: AppTheme.primary
+                )
+                StockInMetric(
+                    title: "Thành tiền",
+                    value: Formatters.money(item.totalPrice),
+                    color: AppTheme.success
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .appCard(padding: 14)
+    }
+}
+
+private struct StockInMetric: View {
+    let title: String
+    let value: String
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 8)
+        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 }

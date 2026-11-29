@@ -7,6 +7,8 @@ struct StockInItem: Codable {
     var unitPrice: Double
     var totalPrice: Double
     var unit: String?
+
+    var unitValue: String { unit?.isEmpty == false ? unit! : "đơn vị" }
 }
 
 struct StockIn: Codable, Identifiable {
