@@ -2,19 +2,56 @@ import SwiftUI
 
 struct StockInListView: View {
     @State private var stockIns: [StockIn] = []
+    @State private var searchText = ""
+    @State private var filters: [String: String] = [:]
     @State private var isLoading = true
     @State private var error: String?
     @State private var showCreate = false
+    @State private var showFilters = false
     @State private var debugStockInId: String?
 
     private let service = StockInService()
 
+    private var filterSections: [AppFilterSection] {
+        [
+            AppFilterSection(
+                key: "payment",
+                title: "Thanh toán",
+                options: AppPaymentFilter.options
+            ),
+            AppFilterSection(
+                key: "date",
+                title: "Thời gian nhập",
+                options: AppFilterDateRange.options
+            ),
+        ]
+    }
+
+    private var filteredStockIns: [StockIn] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let payment = filters["payment"] ?? ""
+        let dateRange = filters["date"] ?? ""
+
+        return stockIns.filter { stockIn in
+            let matchesPayment = payment.isEmpty || (stockIn.paymentStatus ?? "unpaid") == payment
+            let matchesDate = AppFilterDateRange.matches(
+                stockIn.receivedDate ?? stockIn.createdAt,
+                value: dateRange
+            )
+            let matchesSearch = query.isEmpty
+                || stockIn.stockInNumber.localizedCaseInsensitiveContains(query)
+                || stockIn.supplierValue.localizedCaseInsensitiveContains(query)
+                || (stockIn.supplierPhone ?? "").localizedCaseInsensitiveContains(query)
+            return matchesPayment && matchesDate && matchesSearch
+        }
+    }
+
     private var totalValue: Double {
-        stockIns.reduce(0) { $0 + $1.totalValue }
+        filteredStockIns.reduce(0) { $0 + $1.totalValue }
     }
 
     private var unpaidValue: Double {
-        stockIns.reduce(0) { $0 + $1.remainingValue }
+        filteredStockIns.reduce(0) { $0 + $1.remainingValue }
     }
 
     var body: some View {
@@ -25,7 +62,7 @@ struct StockInListView: View {
                         SummaryCard(
                             title: "Tổng giá trị nhập",
                             value: Formatters.money(totalValue),
-                            subtitle: "\(stockIns.count) phiếu nhập",
+                            subtitle: "\(filteredStockIns.count) phiếu nhập",
                             icon: "tray.and.arrow.down.fill",
                             color: AppTheme.primary
                         )
@@ -37,6 +74,14 @@ struct StockInListView: View {
                             color: unpaidValue > 0 ? AppTheme.danger : AppTheme.success
                         )
                     }
+                }
+
+                if !stockIns.isEmpty {
+                    AppFilterBar(
+                        sections: filterSections,
+                        values: $filters,
+                        onOpen: { showFilters = true }
+                    )
                 }
 
                 if let error {
@@ -51,9 +96,15 @@ struct StockInListView: View {
                         title: "Chưa có phiếu nhập",
                         message: "Nhấn + để tạo phiếu nhập hàng mới."
                     )
+                } else if filteredStockIns.isEmpty {
+                    EmptyStateView(
+                        icon: "doc.text.magnifyingglass",
+                        title: "Không có phiếu nhập phù hợp",
+                        message: "Thử đổi từ khóa tìm kiếm hoặc bộ lọc."
+                    )
                 } else {
                     LazyVStack(spacing: 12) {
-                        ForEach(stockIns) { stockIn in
+                        ForEach(filteredStockIns) { stockIn in
                             NavigationLink {
                                 StockInDetailView(stockInId: stockIn.id)
                             } label: {
@@ -70,6 +121,11 @@ struct StockInListView: View {
         .background(AppTheme.background.ignoresSafeArea())
         .navigationTitle("Nhập hàng")
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(
+            text: $searchText,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Tìm mã phiếu, nhà cung cấp, SĐT"
+        )
         .refreshable { await load() }
         .task {
             if stockIns.isEmpty { await load() }
@@ -102,7 +158,16 @@ struct StockInListView: View {
         .sheet(isPresented: $showCreate) {
             StockInFormView { created in
                 stockIns.insert(created, at: 0)
+                filters.removeAll()
+                searchText = ""
             }
+        }
+        .sheet(isPresented: $showFilters) {
+            AppFilterSheet(
+                title: "Lọc phiếu nhập",
+                sections: filterSections,
+                values: $filters
+            )
         }
         .navigationDestination(item: $debugStockInId) { id in
             StockInDetailView(stockInId: id)

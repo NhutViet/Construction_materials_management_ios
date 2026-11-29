@@ -3,37 +3,117 @@ import SwiftUI
 struct InventoryView: View {
     @State private var materials: [Material] = []
     @State private var searchText = ""
+    @State private var filters: [String: String] = [:]
     @State private var isLoading = true
     @State private var error: String?
     @State private var showCreate = false
+    @State private var showFilters = false
     @State private var editingMaterial: Material?
 
     private let service = MaterialService()
 
+    private var categoryOptions: [AppFilterOption] {
+        let categories = Set(
+            materials.map {
+                $0.category?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            }
+        )
+
+        var options = [AppFilterOption(value: "", title: "Tất cả")]
+        if categories.contains("") {
+            options.append(AppFilterOption(value: "__none__", title: "Chưa phân loại"))
+        }
+        options.append(
+            contentsOf: categories
+                .filter { !$0.isEmpty }
+                .sorted()
+                .map { AppFilterOption(value: $0, title: $0) }
+        )
+        return options
+    }
+
+    private var filterSections: [AppFilterSection] {
+        [
+            AppFilterSection(
+                key: "category",
+                title: "Danh mục",
+                options: categoryOptions
+            ),
+            AppFilterSection(
+                key: "stock",
+                title: "Trạng thái kho",
+                options: [
+                    AppFilterOption(value: "", title: "Tất cả"),
+                    AppFilterOption(value: "in_stock", title: "Còn hàng"),
+                    AppFilterOption(value: "low", title: "Sắp hết"),
+                    AppFilterOption(value: "out", title: "Hết hàng"),
+                    AppFilterOption(value: "inactive", title: "Ngừng hoạt động"),
+                ]
+            ),
+        ]
+    }
+
     private var filteredMaterials: [Material] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return materials }
-        return materials.filter {
-            $0.name.localizedCaseInsensitiveContains(query)
-                || ($0.category ?? "").localizedCaseInsensitiveContains(query)
-                || ($0.supplier ?? "").localizedCaseInsensitiveContains(query)
+        let category = filters["category"] ?? ""
+        let stock = filters["stock"] ?? ""
+
+        return materials.filter { material in
+            let materialCategory = (material.category ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let matchesCategory: Bool
+            if category.isEmpty {
+                matchesCategory = true
+            } else if category == "__none__" {
+                matchesCategory = materialCategory.isEmpty
+            } else {
+                matchesCategory = materialCategory == category
+            }
+
+            let matchesStock = stock.isEmpty || stockStatus(for: material) == stock
+            let matchesSearch = query.isEmpty
+                || material.name.localizedCaseInsensitiveContains(query)
+                || (material.category ?? "").localizedCaseInsensitiveContains(query)
+                || (material.supplier ?? "").localizedCaseInsensitiveContains(query)
+            return matchesCategory && matchesStock && matchesSearch
         }
+    }
+
+    private func stockStatus(for material: Material) -> String {
+        if material.isInactive { return "inactive" }
+        if material.quantityValue <= 0 { return "out" }
+        if material.quantityValue <= material.minStockValue { return "low" }
+        return "in_stock"
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if !materials.isEmpty {
+                    AppFilterBar(
+                        sections: filterSections,
+                        values: $filters,
+                        onOpen: { showFilters = true }
+                    )
+                }
+
                 if let error {
                     ErrorBanner(message: error)
                 }
 
                 if isLoading && materials.isEmpty {
                     LoadingStateView(message: "Đang tải hàng hoá...")
-                } else if filteredMaterials.isEmpty {
+                } else if materials.isEmpty {
                     EmptyStateView(
                         icon: "shippingbox",
-                        title: "Không có vật liệu",
-                        message: "Thử đổi từ khóa tìm kiếm."
+                        title: "Chưa có vật liệu",
+                        message: "Nhấn + để thêm vật tư mới."
+                    )
+                } else if filteredMaterials.isEmpty {
+                    EmptyStateView(
+                        icon: "doc.text.magnifyingglass",
+                        title: "Không có vật liệu phù hợp",
+                        message: "Thử đổi từ khóa tìm kiếm hoặc bộ lọc."
                     )
                 } else {
                     LazyVStack(spacing: 12) {
@@ -96,7 +176,16 @@ struct InventoryView: View {
         .sheet(isPresented: $showCreate) {
             MaterialFormView(material: nil) { saved in
                 upsert(saved)
+                filters.removeAll()
+                searchText = ""
             }
+        }
+        .sheet(isPresented: $showFilters) {
+            AppFilterSheet(
+                title: "Lọc hàng hoá",
+                sections: filterSections,
+                values: $filters
+            )
         }
         .sheet(item: $editingMaterial) { material in
             MaterialFormView(material: material) { saved in

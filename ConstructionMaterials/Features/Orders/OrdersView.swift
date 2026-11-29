@@ -3,38 +3,67 @@ import SwiftUI
 struct OrdersView: View {
     @State private var invoices: [Invoice] = []
     @State private var searchText = ""
-    @State private var statusFilter: String?
+    @State private var filters: [String: String] = [:]
     @State private var isLoading = true
     @State private var error: String?
     @State private var showCreate = false
+    @State private var showFilters = false
     @State private var debugInvoiceId: String?
 
     private let service = InvoiceService()
 
-    private let filters: [(value: String?, title: String)] = [
-        (nil, "Tất cả"),
-        ("pending", "Chờ xử lý"),
-        ("confirmed", "Đang giao"),
-        ("delivered", "Đã giao"),
-        ("cancelled", "Đã hủy"),
-    ]
+    private var filterSections: [AppFilterSection] {
+        [
+            AppFilterSection(
+                key: "status",
+                title: "Trạng thái đơn",
+                options: [
+                    AppFilterOption(value: "", title: "Tất cả"),
+                    AppFilterOption(value: "pending", title: "Chờ xử lý"),
+                    AppFilterOption(value: "confirmed", title: "Đang giao"),
+                    AppFilterOption(value: "delivered", title: "Đã giao"),
+                    AppFilterOption(value: "cancelled", title: "Đã hủy"),
+                ]
+            ),
+            AppFilterSection(
+                key: "payment",
+                title: "Thanh toán",
+                options: AppPaymentFilter.options
+            ),
+            AppFilterSection(
+                key: "date",
+                title: "Thời gian tạo",
+                options: AppFilterDateRange.options
+            ),
+        ]
+    }
 
     private var filteredInvoices: [Invoice] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let status = filters["status"] ?? ""
+        let payment = filters["payment"] ?? ""
+        let dateRange = filters["date"] ?? ""
+
         return invoices.filter { invoice in
-            let matchesStatus = statusFilter == nil || invoice.status == statusFilter
+            let matchesStatus = status.isEmpty || invoice.status == status
+            let matchesPayment = payment.isEmpty || (invoice.paymentStatus ?? "unpaid") == payment
+            let matchesDate = AppFilterDateRange.matches(invoice.createdAt, value: dateRange)
             let matchesSearch = query.isEmpty
                 || invoice.invoiceNumber.localizedCaseInsensitiveContains(query)
                 || invoice.customerName.localizedCaseInsensitiveContains(query)
                 || (invoice.customerPhone ?? "").localizedCaseInsensitiveContains(query)
-            return matchesStatus && matchesSearch
+            return matchesStatus && matchesPayment && matchesDate && matchesSearch
         }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                filterBar
+                AppFilterBar(
+                    sections: filterSections,
+                    values: $filters,
+                    onOpen: { showFilters = true }
+                )
 
                 if isLoading && invoices.isEmpty {
                     LoadingStateView(message: "Đang tải hóa đơn...")
@@ -47,7 +76,7 @@ struct OrdersView: View {
                         EmptyStateView(
                             icon: "doc.text.magnifyingglass",
                             title: "Không có hóa đơn",
-                            message: "Thử đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái."
+                            message: "Thử đổi từ khóa tìm kiếm hoặc bộ lọc."
                         )
                     } else {
                         LazyVStack(spacing: 12) {
@@ -98,8 +127,15 @@ struct OrdersView: View {
         .sheet(isPresented: $showCreate) {
             CreateInvoiceView { invoice in
                 invoices.insert(invoice, at: 0)
-                statusFilter = nil
+                filters.removeAll()
             }
+        }
+        .sheet(isPresented: $showFilters) {
+            AppFilterSheet(
+                title: "Lọc đơn hàng",
+                sections: filterSections,
+                values: $filters
+            )
         }
         .navigationDestination(item: $debugInvoiceId) { id in
             OrderDetailView(invoiceId: id)
@@ -115,32 +151,6 @@ struct OrdersView: View {
                 showCreate = true
             }
             #endif
-        }
-    }
-
-    private var filterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(filters, id: \.title) { filter in
-                    Button {
-                        statusFilter = filter.value
-                    } label: {
-                        Text(filter.title)
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .foregroundStyle(statusFilter == filter.value ? .white : AppTheme.primary)
-                            .background(
-                                statusFilter == filter.value
-                                    ? AppTheme.primary
-                                    : AppTheme.primary.opacity(0.10)
-                            )
-                            .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.vertical, 2)
         }
     }
 
