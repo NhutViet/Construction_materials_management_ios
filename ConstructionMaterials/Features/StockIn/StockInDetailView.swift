@@ -8,6 +8,7 @@ struct StockInDetailView: View {
     @State private var isLoading = true
     @State private var error: String?
     @State private var showEdit = false
+    @State private var showPaymentSheet = false
     @State private var showDeleteConfirm = false
     @State private var isDeleting = false
 
@@ -53,6 +54,14 @@ struct StockInDetailView: View {
                 StockInEditView(stockIn: stockIn) { updated in
                     self.stockIn = updated
                     NotificationCenter.default.post(name: .materialsDidChange, object: nil)
+                    NotificationCenter.default.post(name: .stockInsDidChange, object: nil)
+                }
+            }
+        }
+        .sheet(isPresented: $showPaymentSheet) {
+            if let stockIn {
+                StockInPaymentSheet(stockIn: stockIn) { updated in
+                    self.stockIn = updated
                     NotificationCenter.default.post(name: .stockInsDidChange, object: nil)
                 }
             }
@@ -159,8 +168,9 @@ struct StockInDetailView: View {
         let phone = stockIn.supplierPhone?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let address = stockIn.supplierAddress?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let notes = stockIn.notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let paymentNotes = stockIn.paymentNotes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
-        if !phone.isEmpty || !address.isEmpty || !notes.isEmpty {
+        if !phone.isEmpty || !address.isEmpty || !notes.isEmpty || !paymentNotes.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Thông tin thêm")
                     .font(.headline)
@@ -180,6 +190,17 @@ struct StockInDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(notes)
+                        .font(.footnote)
+                }
+
+                if !paymentNotes.isEmpty {
+                    if !phone.isEmpty || !address.isEmpty || !notes.isEmpty {
+                        Divider()
+                    }
+                    Text("Ghi chú thanh toán")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(paymentNotes)
                         .font(.footnote)
                 }
             }
@@ -205,36 +226,51 @@ struct StockInDetailView: View {
     }
 
     private func actionBar(_ stockIn: StockIn) -> some View {
-        HStack(spacing: 10) {
-            Button {
-                showEdit = true
-            } label: {
-                Label("Sửa phiếu", systemImage: "pencil")
-                    .font(.subheadline.weight(.semibold))
+        VStack(spacing: 9) {
+            if stockIn.remainingValue > 0 {
+                Button {
+                    showPaymentSheet = true
+                } label: {
+                    Label("Thanh toán", systemImage: "creditcard.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                }
+                .foregroundStyle(.white)
+                .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    showEdit = true
+                } label: {
+                    Label("Sửa phiếu", systemImage: "pencil")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                }
+                .foregroundStyle(AppTheme.primary)
+                .background(AppTheme.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                Button {
+                    showDeleteConfirm = true
+                } label: {
+                    Group {
+                        if isDeleting {
+                            ProgressView()
+                                .tint(AppTheme.danger)
+                        } else {
+                            Label("Xoá phiếu", systemImage: "trash")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                    }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
-            }
-            .foregroundStyle(.white)
-            .background(AppTheme.primary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-            Button {
-                showDeleteConfirm = true
-            } label: {
-                Group {
-                    if isDeleting {
-                        ProgressView()
-                            .tint(AppTheme.danger)
-                    } else {
-                        Label("Xoá phiếu", systemImage: "trash")
-                            .font(.subheadline.weight(.semibold))
-                    }
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
+                .foregroundStyle(AppTheme.danger)
+                .background(AppTheme.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .disabled(isDeleting)
             }
-            .foregroundStyle(AppTheme.danger)
-            .background(AppTheme.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .disabled(isDeleting)
         }
         .padding(10)
         .background(AppTheme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))

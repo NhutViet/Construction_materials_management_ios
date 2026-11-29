@@ -211,6 +211,14 @@ private struct StockInDeletePayload: Encodable {
     let updatedAt: String
 }
 
+private struct StockInPaymentPayload: Encodable {
+    let paidAmount: Double
+    let remainingAmount: Double
+    let paymentStatus: String
+    let paymentNotes: String
+    let updatedAt: String
+}
+
 extension StockInService {
     func fetchStockIn(id: String) async throws -> StockIn {
         let results: [StockIn] = try await client
@@ -225,6 +233,39 @@ extension StockInService {
             throw StockInServiceError.message("Không tìm thấy phiếu nhập.")
         }
         return stockIn
+    }
+
+    func addPayment(
+        stockIn: StockIn,
+        amount: Double,
+        notes: String
+    ) async throws -> StockIn {
+        guard amount > 0 else {
+            throw StockInServiceError.message("Số tiền thanh toán phải lớn hơn 0.")
+        }
+        guard amount <= stockIn.remainingValue + 0.01 else {
+            throw StockInServiceError.message("Số tiền không được vượt quá số còn lại.")
+        }
+
+        let payment = PaymentResult(paid: stockIn.paidValue + amount, total: stockIn.totalValue)
+        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let payload = StockInPaymentPayload(
+            paidAmount: payment.paid,
+            remainingAmount: payment.remaining,
+            paymentStatus: payment.status,
+            paymentNotes: trimmedNotes.isEmpty ? (stockIn.paymentNotes ?? "") : trimmedNotes,
+            updatedAt: Formatters.nowIso()
+        )
+
+        let updated: StockIn = try await client
+            .from("stock_in")
+            .update(payload)
+            .eq("_id", value: stockIn.id)
+            .select()
+            .single()
+            .execute()
+            .value
+        return updated
     }
 
     func updateStockIn(

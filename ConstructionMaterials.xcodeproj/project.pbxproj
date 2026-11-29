@@ -16,6 +16,7 @@
 		2477BC96AE18B49D281F9E6E /* InventoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E8C4D009DA361B4F37948E /* InventoryView.swift */; };
 		2942FA16B9A5A88B0FFBA57D /* ConstructionMaterialsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AC7935B8B7A7BCC0E4959A3 /* ConstructionMaterialsApp.swift */; };
 		296A67DF96714B0FF9745466 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 948F7F6F9FA4869601D2F482 /* ProfileView.swift */; };
+		494AD75CBD1C29988AEE3D26 /* PaymentHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65068740CAE10CF0510A7BB /* PaymentHistoryView.swift */; };
 		4E0E93011AADBD55EF09A12F /* LoadingStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 885B0BC8BD62B264068C1CC7 /* LoadingStateView.swift */; };
 		55A2FC173A4046AA946C2215 /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D42012D59CCB52BFFF0CDD /* Profile.swift */; };
 		59BB251205C1D0E4DF3D1236 /* FormComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FF0D1F9F4972D057E35B53 /* FormComponents.swift */; };
@@ -29,6 +30,7 @@
 		853EBF43D15625C681D4A7F3 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = E96454962EE6CC6B5CC621FD /* AppConfig.swift */; };
 		88618BBF02CA50762A0A5DE5 /* splash-intro.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 5EF4B868607002B2B118C9CB /* splash-intro.mp4 */; };
 		8F7C8C8AA274026324C995C7 /* AuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCCB2B4A842626095E1FEF08 /* AuthStore.swift */; };
+		947B8545CDA4E003F984190F /* StockInPaymentSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5F2ACDFE8CEE00A88A67E9 /* StockInPaymentSheet.swift */; };
 		96ECFFF89B83A50A054C0355 /* ErrorHandling.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8EA7C639FE9D12AA4DFEF4F /* ErrorHandling.swift */; };
 		9AFF627B7E9E018D4A680EB5 /* OrderDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34955AE07634BE271888851D /* OrderDetailView.swift */; };
 		9DF3B21B42D36A5B71884C68 /* DeliveryRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81CE24220BC0E093A920641C /* DeliveryRecord.swift */; };
@@ -68,6 +70,7 @@
 		04B82337E3592ACE6D39A16F /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		050D92A5DDF85B932681CAF8 /* Invoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Invoice.swift; sourceTree = "<group>"; };
 		08992C72B0254F6C7A391213 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatters.swift; sourceTree = "<group>"; };
+		0D5F2ACDFE8CEE00A88A67E9 /* StockInPaymentSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockInPaymentSheet.swift; sourceTree = "<group>"; };
 		1259BB2C59C6A8316AD9A0A3 /* SideMenuEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SideMenuEnvironment.swift; sourceTree = "<group>"; };
 		18359BE0CC8CCC250C98BCD9 /* StockInFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockInFormView.swift; sourceTree = "<group>"; };
 		2311DD266A35D87FE37B312C /* StockInDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockInDetailView.swift; sourceTree = "<group>"; };
@@ -120,6 +123,7 @@
 		E9B4985F0FC41340C7DE0560 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
 		F1305C1292E5D8A9E82E4EE3 /* InvoiceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvoiceService.swift; sourceTree = "<group>"; };
 		F16CA61B7E2A19B1ABCF495F /* DeliverySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeliverySheet.swift; sourceTree = "<group>"; };
+		F65068740CAE10CF0510A7BB /* PaymentHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentHistoryView.swift; sourceTree = "<group>"; };
 		F7E0F913CA2BA3B98C2D9C55 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -146,6 +150,14 @@
 				AB76246313E19B1586637A07 /* PaymentSheet.swift */,
 			);
 			path = Orders;
+			sourceTree = "<group>";
+		};
+		06BF537B5F61CC375FE9060A /* Payments */ = {
+			isa = PBXGroup;
+			children = (
+				F65068740CAE10CF0510A7BB /* PaymentHistoryView.swift */,
+			);
+			path = Payments;
 			sourceTree = "<group>";
 		};
 		09DDC873E1A4C3BBFA20B3D3 /* Services */ = {
@@ -177,6 +189,7 @@
 				F3049CD74BE2F18940A9A5F5 /* DeliveryHistory */,
 				11419C485046203DE5A8DCE0 /* Inventory */,
 				04E65B1F1407D0FC99E20F3E /* Orders */,
+				06BF537B5F61CC375FE9060A /* Payments */,
 				9C63A7EE890D679571948A7F /* Profile */,
 				65748C30B5E801147748FF93 /* Revenue */,
 				B571E771486E97CEB317F796 /* Root */,
@@ -336,6 +349,7 @@
 				CA11982E48E1599BF88C5CA4 /* StockInEditView.swift */,
 				18359BE0CC8CCC250C98BCD9 /* StockInFormView.swift */,
 				CAD9ACC7F2C47FC2BD9DBF1A /* StockInListView.swift */,
+				0D5F2ACDFE8CEE00A88A67E9 /* StockInPaymentSheet.swift */,
 			);
 			path = StockIn;
 			sourceTree = "<group>";
@@ -473,6 +487,7 @@
 				9AFF627B7E9E018D4A680EB5 /* OrderDetailView.swift in Sources */,
 				A10222467B938069C05C1064 /* OrderRow.swift in Sources */,
 				EB49A97291061CEE8072ABDD /* OrdersView.swift in Sources */,
+				494AD75CBD1C29988AEE3D26 /* PaymentHistoryView.swift in Sources */,
 				F3EB3B704259C323BBD8C4D8 /* PaymentSheet.swift in Sources */,
 				55A2FC173A4046AA946C2215 /* Profile.swift in Sources */,
 				C1A4D202E26C7592D549F9BA /* ProfileEditView.swift in Sources */,
@@ -489,6 +504,7 @@
 				5FDE2B18E7E47905964C0111 /* StockInEditView.swift in Sources */,
 				DA44D5C36A61A9B789180F69 /* StockInFormView.swift in Sources */,
 				128046C4175D101292874DED /* StockInListView.swift in Sources */,
+				947B8545CDA4E003F984190F /* StockInPaymentSheet.swift in Sources */,
 				BE3B700393899189D4CE3D2B /* StockInService.swift in Sources */,
 				F0AA90DEF58FAA2D58325990 /* SummaryCard.swift in Sources */,
 				EB91C8AD0F138F8FD5E312AD /* SupabaseManager.swift in Sources */,

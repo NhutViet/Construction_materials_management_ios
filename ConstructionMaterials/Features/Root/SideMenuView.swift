@@ -3,6 +3,7 @@ import SwiftUI
 enum SideMenuPage: String, CaseIterable, Identifiable {
     case profile
     case customers
+    case payments
     case revenue
 
     var id: String { rawValue }
@@ -11,6 +12,7 @@ enum SideMenuPage: String, CaseIterable, Identifiable {
         switch self {
         case .profile: return "Cá nhân"
         case .customers: return "Khách hàng"
+        case .payments: return "Lịch sử thanh toán"
         case .revenue: return "Báo cáo doanh thu"
         }
     }
@@ -19,6 +21,7 @@ enum SideMenuPage: String, CaseIterable, Identifiable {
         switch self {
         case .profile: return "person.crop.circle.fill"
         case .customers: return "person.2.fill"
+        case .payments: return "creditcard.fill"
         case .revenue: return "chart.line.uptrend.xyaxis"
         }
     }
@@ -28,6 +31,7 @@ enum SideMenuPage: String, CaseIterable, Identifiable {
         switch self {
         case .profile: ProfileView()
         case .customers: CustomersView()
+        case .payments: PaymentHistoryView()
         case .revenue: RevenueView()
         }
     }
@@ -114,7 +118,7 @@ struct SideMenuView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 menuSection(title: "TÀI KHOẢN", pages: [.profile])
-                menuSection(title: "QUẢN LÝ", pages: [.customers, .revenue])
+                menuSection(title: "QUẢN LÝ", pages: [.customers, .payments, .revenue])
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)

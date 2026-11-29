@@ -97,6 +97,7 @@ struct MainTabView: View {
                 case "profile": activeMenuPage = .profile
                 case "profileEdit": activeMenuPage = .profile
                 case "customers": activeMenuPage = .customers
+                case "payments": activeMenuPage = .payments
                 case "revenue": activeMenuPage = .revenue
                 case "sideMenu": showSideMenu = true
                 default: break
