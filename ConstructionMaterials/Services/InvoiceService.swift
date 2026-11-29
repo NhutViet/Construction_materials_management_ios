@@ -171,6 +171,49 @@ struct InvoiceService {
             throw InvoiceServiceError.emptyDelivery
         }
 
+        // Kiểm tra tồn kho trước khi thay đổi bất kỳ dữ liệu nào.
+        // Chỉ kiểm tra các mặt hàng sẽ trừ kho (hóa đơn mới).
+        var stockNeeded: [String: Double] = [:]
+        var stockNames: [String: String] = [:]
+        var stockUnits: [String: String] = [:]
+        var stockBefore: [String: Double] = [:]
+
+        for (index, quantity) in requested {
+            guard invoice.items.indices.contains(index) else {
+                throw InvoiceServiceError.invalidItem
+            }
+            let item = invoice.items[index]
+            guard quantity <= item.remaining + 0.0001 else {
+                throw InvoiceServiceError.overDelivery(
+                    "\(item.materialName) chỉ còn \(Formatters.number(item.remaining)) \(item.unitValue)."
+                )
+            }
+            guard item.shouldDeductStock,
+                  let materialId = item.materialId,
+                  !materialId.isEmpty else {
+                continue
+            }
+            stockNeeded[materialId, default: 0] += quantity
+            stockNames[materialId] = item.materialName
+            stockUnits[materialId] = item.unitValue
+        }
+
+        for (materialId, needed) in stockNeeded {
+            guard let material = try await materialService.fetchMaterial(id: materialId) else {
+                throw InvoiceServiceError.message(
+                    "Không tìm thấy vật tư \"\(stockNames[materialId] ?? "")\" để kiểm tra tồn kho."
+                )
+            }
+            let available = material.quantity ?? 0
+            if needed > available + 0.0001 {
+                let unit = stockUnits[materialId] ?? material.unitValue
+                throw InvoiceServiceError.message(
+                    "Không đủ tồn kho cho \"\(stockNames[materialId] ?? material.name)\": còn \(Formatters.number(available)) \(unit), cần giao \(Formatters.number(needed)) \(unit)."
+                )
+            }
+            stockBefore[materialId] = available
+        }
+
         let deliveredAtString = Formatters.isoWithFractionalSeconds.string(from: deliveredAt)
         let createdAt = Formatters.nowIso()
         let batchId = UUID().uuidString.lowercased()
@@ -178,7 +221,6 @@ struct InvoiceService {
 
         var items = invoice.items
         var inserts: [DeliveryRecordInsert] = []
-        var stockChanges: [(materialId: String, quantity: Double)] = []
 
         for (index, quantity) in requested {
             guard items.indices.contains(index) else {
@@ -228,9 +270,6 @@ struct InvoiceService {
                 )
             )
 
-            if item.shouldDeductStock, let materialId = item.materialId {
-                stockChanges.append((materialId, quantity))
-            }
         }
 
         let allDelivered = items.allSatisfy { $0.remaining <= 0 }
@@ -271,12 +310,9 @@ struct InvoiceService {
             .insert(inserts)
             .execute()
 
-        for change in stockChanges {
-            guard let material = try? await materialService.fetchMaterial(id: change.materialId) else {
-                continue
-            }
-            let newQuantity = max(0, (material.quantity ?? 0) - change.quantity)
-            try? await materialService.updateQuantity(id: change.materialId, quantity: newQuantity)
+        for (materialId, needed) in stockNeeded {
+            let newQuantity = max(0, (stockBefore[materialId] ?? 0) - needed)
+            try await materialService.updateQuantity(id: materialId, quantity: newQuantity)
         }
 
         return updated

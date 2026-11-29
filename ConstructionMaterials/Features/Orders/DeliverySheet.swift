@@ -11,8 +11,10 @@ struct DeliverySheet: View {
     @State private var notes = ""
     @State private var isSaving = false
     @State private var error: String?
+    @State private var stockByMaterial: [String: Double] = [:]
 
     private let service = InvoiceService()
+    private let materialService = MaterialService()
 
     private var remainingItems: [(index: Int, item: InvoiceItem)] {
         Array(invoice.items.enumerated())
@@ -63,6 +65,18 @@ struct DeliverySheet: View {
                                         Text("Còn \(Formatters.number(entry.item.remaining)) \(entry.item.unitValue)")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
+                                    }
+
+                                    if let available = stock(for: entry.item) {
+                                        HStack {
+                                            Label(
+                                                "Tồn kho: \(Formatters.number(available)) \(entry.item.unitValue)",
+                                                systemImage: "shippingbox"
+                                            )
+                                            .font(.caption2)
+                                            .foregroundStyle(available < entry.item.remaining ? AppTheme.warning : Color.secondary)
+                                            Spacer()
+                                        }
                                     }
 
                                     HStack(spacing: 8) {
@@ -161,13 +175,35 @@ struct DeliverySheet: View {
                     }
                 }
             }
+            .task { await loadStock() }
         }
         .presentationDetents([.large])
     }
 
     private func fillAll() {
         for entry in remainingItems {
-            quantities[entry.index] = rawQuantity(entry.item.remaining)
+            let maxQuantity: Double
+            if let available = stock(for: entry.item) {
+                maxQuantity = min(entry.item.remaining, available)
+            } else {
+                maxQuantity = entry.item.remaining
+            }
+            quantities[entry.index] = rawQuantity(maxQuantity)
+        }
+    }
+
+    private func stock(for item: InvoiceItem) -> Double? {
+        guard item.shouldDeductStock, let materialId = item.materialId else { return nil }
+        return stockByMaterial[materialId]
+    }
+
+    @MainActor
+    private func loadStock() async {
+        do {
+            let materials = try await materialService.fetchMaterials()
+            stockByMaterial = Dictionary(uniqueKeysWithValues: materials.map { ($0.id, $0.quantityValue) })
+        } catch {
+            // Không chặn thao tác; service sẽ kiểm tra lại tồn kho trước khi giao.
         }
     }
 
@@ -200,6 +236,16 @@ struct DeliverySheet: View {
 
         guard !parsed.isEmpty else {
             error = "Vui lòng nhập số lượng giao."
+            return
+        }
+
+        for entry in remainingItems {
+            guard let value = parsed[entry.index],
+                  let available = stock(for: entry.item),
+                  value > available + 0.0001 else {
+                continue
+            }
+            error = "\"\(entry.item.materialName)\" chỉ còn \(Formatters.number(available)) \(entry.item.unitValue) trong kho, không thể giao \(Formatters.number(value)) \(entry.item.unitValue)."
             return
         }
 
