@@ -96,17 +96,23 @@ struct StockInService {
 
         var quantityByMaterial: [String: Double] = [:]
         var latestImportCostByMaterial: [String: Double] = [:]
+        var latestSellingPriceByMaterial: [String: Double] = [:]
         for draft in drafts {
             quantityByMaterial[draft.material.id, default: 0] += draft.quantity
             latestImportCostByMaterial[draft.material.id] = draft.unitPrice
+            if let sellingPrice = draft.sellingPrice {
+                latestSellingPriceByMaterial[draft.material.id] = sellingPrice
+            }
         }
 
         struct StockUpdate {
             let id: String
             let oldQuantity: Double
             let oldImportCost: Double
+            let oldPrice: Double
             let newQuantity: Double
             let newImportCost: Double
+            let newPrice: Double
         }
 
         do {
@@ -122,8 +128,10 @@ struct StockInService {
                         id: materialId,
                         oldQuantity: oldQuantity,
                         oldImportCost: oldImportCost,
+                        oldPrice: material.priceValue,
                         newQuantity: oldQuantity + quantity,
-                        newImportCost: latestImportCostByMaterial[materialId] ?? oldImportCost
+                        newImportCost: latestImportCostByMaterial[materialId] ?? oldImportCost,
+                        newPrice: latestSellingPriceByMaterial[materialId] ?? material.priceValue
                     )
                 )
             }
@@ -134,7 +142,8 @@ struct StockInService {
                     try await materialService.updateStock(
                         id: update.id,
                         quantity: update.newQuantity,
-                        importCost: update.newImportCost
+                        importCost: update.newImportCost,
+                        price: update.newPrice
                     )
                     applied.append(update)
                 }
@@ -144,7 +153,8 @@ struct StockInService {
                     try? await materialService.updateStock(
                         id: update.id,
                         quantity: update.oldQuantity,
-                        importCost: update.oldImportCost
+                        importCost: update.oldImportCost,
+                        price: update.oldPrice
                     )
                 }
                 throw error

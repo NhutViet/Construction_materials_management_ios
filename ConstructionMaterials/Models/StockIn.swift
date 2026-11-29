@@ -91,6 +91,7 @@ struct StockInDraftItem: Identifiable {
     var material: Material
     var quantity: Double
     var unitPrice: Double
+    var sellingPrice: Double? = nil
     var isNewMaterial: Bool = false
 
     var total: Double { roundMoney(quantity * unitPrice) }

@@ -57,15 +57,17 @@ struct MaterialService {
     }
 
     /// Cập nhật tồn kho và giá nhập gần nhất trong cùng một request.
-    func updateStock(id: String, quantity: Double, importCost: Double) async throws {
+    func updateStock(id: String, quantity: Double, importCost: Double, price: Double) async throws {
         struct Payload: Encodable {
             let quantity: Double
             let importCost: Double
+            let price: Double
             let updatedAt: String
         }
         let payload = Payload(
             quantity: max(0, roundMoney(quantity)),
             importCost: max(0, roundMoney(importCost)),
+            price: max(0, roundMoney(price)),
             updatedAt: Formatters.nowIso()
         )
         _ = try await client

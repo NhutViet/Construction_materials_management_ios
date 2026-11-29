@@ -11,6 +11,7 @@ struct StockInFormView: View {
     @State private var selectedMaterialId = ""
     @State private var quantity: Double = 1
     @State private var unitPrice: Double = 0
+    @State private var sellingPrice: Double = 0
 
     @State private var isAddingNewMaterial = ProcessInfo.processInfo.environment["IOS_TEST_NEW_MATERIAL"] == "1"
     @State private var newMaterialName = ""
@@ -103,8 +104,10 @@ struct StockInFormView: View {
                                 quantity = 1
                                 if isNew {
                                     unitPrice = 0
+                                    sellingPrice = 0
                                 } else if let material = selectedMaterial {
                                     unitPrice = material.importCost ?? material.priceValue
+                                    sellingPrice = material.priceValue
                                 }
                             }
 
@@ -198,6 +201,7 @@ struct StockInFormView: View {
                                     .onChange(of: selectedMaterialId) { _, newValue in
                                         if let material = materials.first(where: { $0.id == newValue }) {
                                             unitPrice = material.importCost ?? material.priceValue
+                                            sellingPrice = material.priceValue
                                         }
                                     }
                                 }
@@ -226,8 +230,14 @@ struct StockInFormView: View {
                                     suffix: "/\(selectedMaterial?.unitValue ?? "đv")",
                                     width: 100
                                 )
+                                FormNumberRow(
+                                    title: "Giá bán đợt này",
+                                    value: $sellingPrice,
+                                    suffix: "/\(selectedMaterial?.unitValue ?? "đv")",
+                                    width: 100
+                                )
 
-                                Text("Giá này được lưu riêng cho phiếu hiện tại và dùng làm giá gợi ý cho lần nhập sau.")
+                                Text("Giá nhập dùng cho phiếu này. Giá bán sẽ được cập nhật vào vật tư khi lưu phiếu.")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
 
@@ -274,6 +284,18 @@ struct StockInFormView: View {
                                         Text(Formatters.money(draft.total))
                                             .font(.subheadline.weight(.bold))
                                             .foregroundStyle(AppTheme.success)
+                                    }
+
+                                    if let sellingPrice = draft.sellingPrice {
+                                        HStack {
+                                            Text("Giá bán đợt này")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                            Spacer()
+                                            Text(Formatters.money(sellingPrice))
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(AppTheme.info)
+                                        }
                                     }
 
                                     HStack(spacing: 8) {
@@ -377,18 +399,24 @@ struct StockInFormView: View {
 
     private func addDraft() {
         guard let material = selectedMaterial, quantity > 0 else { return }
+        // Giá bán áp dụng cho cả vật tư trong phiếu, nên đồng bộ mọi dòng cùng vật tư.
+        for index in drafts.indices where drafts[index].material.id == material.id {
+            drafts[index].sellingPrice = sellingPrice
+        }
         // Chỉ gộp khi cùng vật tư và cùng đơn giá.
         // Nếu giá nhập khác nhau, giữ thành 2 dòng riêng để không ghi đè giá cũ.
         if let index = drafts.firstIndex(where: {
             $0.material.id == material.id && abs($0.unitPrice - unitPrice) < 0.001
         }) {
             drafts[index].quantity = roundMoney(drafts[index].quantity + quantity)
+            drafts[index].sellingPrice = sellingPrice
         } else {
             drafts.append(
                 StockInDraftItem(
                     material: material,
                     quantity: quantity,
-                    unitPrice: unitPrice
+                    unitPrice: unitPrice,
+                    sellingPrice: sellingPrice
                 )
             )
         }
@@ -450,16 +478,22 @@ struct StockInFormView: View {
             )
         }
 
+        for index in drafts.indices where drafts[index].material.id == tempMaterial.id {
+            drafts[index].sellingPrice = newMaterialPrice
+        }
+
         if let index = drafts.firstIndex(where: {
             $0.material.id == tempMaterial.id && abs($0.unitPrice - unitPrice) < 0.001
         }) {
             drafts[index].quantity = roundMoney(drafts[index].quantity + quantity)
+            drafts[index].sellingPrice = newMaterialPrice
         } else {
             drafts.append(
                 StockInDraftItem(
                     material: tempMaterial,
                     quantity: quantity,
                     unitPrice: unitPrice,
+                    sellingPrice: newMaterialPrice,
                     isNewMaterial: true
                 )
             )
