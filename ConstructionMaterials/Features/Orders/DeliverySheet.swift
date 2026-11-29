@@ -103,6 +103,13 @@ struct DeliverySheet: View {
 
                                         Spacer()
                                     }
+
+                                    if let available = stock(for: entry.item),
+                                       parseQuantity(quantities[entry.index] ?? "") > available + 0.0001 {
+                                        Text("\(entry.item.materialName) chỉ còn \(Formatters.number(available)) \(entry.item.unitValue) trong kho. Vui lòng nhập lại số lượng giao.")
+                                            .font(.caption2.weight(.medium))
+                                            .foregroundStyle(AppTheme.danger)
+                                    }
                                 }
 
                                 if entry.index != remainingItems.last?.index {
@@ -193,7 +200,7 @@ struct DeliverySheet: View {
     }
 
     private func stock(for item: InvoiceItem) -> Double? {
-        guard item.shouldDeductStock, let materialId = item.materialId else { return nil }
+        guard let materialId = item.materialId else { return nil }
         return stockByMaterial[materialId]
     }
 
@@ -245,7 +252,7 @@ struct DeliverySheet: View {
                   value > available + 0.0001 else {
                 continue
             }
-            error = "\"\(entry.item.materialName)\" chỉ còn \(Formatters.number(available)) \(entry.item.unitValue) trong kho, không thể giao \(Formatters.number(value)) \(entry.item.unitValue)."
+            error = "\"\(entry.item.materialName)\" chỉ còn \(Formatters.number(available)) \(entry.item.unitValue) trong kho. Cần giao \(Formatters.number(value)) \(entry.item.unitValue), vui lòng nhập lại số lượng giao."
             return
         }
 

@@ -174,6 +174,7 @@ struct InvoiceService {
         // Kiểm tra tồn kho trước khi thay đổi bất kỳ dữ liệu nào.
         // Chỉ kiểm tra các mặt hàng sẽ trừ kho (hóa đơn mới).
         var stockNeeded: [String: Double] = [:]
+        var stockToDeduct: [String: Double] = [:]
         var stockNames: [String: String] = [:]
         var stockUnits: [String: String] = [:]
         var stockBefore: [String: Double] = [:]
@@ -188,14 +189,15 @@ struct InvoiceService {
                     "\(item.materialName) chỉ còn \(Formatters.number(item.remaining)) \(item.unitValue)."
                 )
             }
-            guard item.shouldDeductStock,
-                  let materialId = item.materialId,
-                  !materialId.isEmpty else {
+            guard let materialId = item.materialId, !materialId.isEmpty else {
                 continue
             }
             stockNeeded[materialId, default: 0] += quantity
             stockNames[materialId] = item.materialName
             stockUnits[materialId] = item.unitValue
+            if item.shouldDeductStock {
+                stockToDeduct[materialId, default: 0] += quantity
+            }
         }
 
         for (materialId, needed) in stockNeeded {
@@ -208,7 +210,7 @@ struct InvoiceService {
             if needed > available + 0.0001 {
                 let unit = stockUnits[materialId] ?? material.unitValue
                 throw InvoiceServiceError.message(
-                    "Không đủ tồn kho cho \"\(stockNames[materialId] ?? material.name)\": còn \(Formatters.number(available)) \(unit), cần giao \(Formatters.number(needed)) \(unit)."
+                    "\"\(stockNames[materialId] ?? material.name)\" chỉ còn \(Formatters.number(available)) \(unit) trong kho. Cần giao \(Formatters.number(needed)) \(unit), vui lòng nhập lại số lượng giao."
                 )
             }
             stockBefore[materialId] = available
@@ -310,7 +312,7 @@ struct InvoiceService {
             .insert(inserts)
             .execute()
 
-        for (materialId, needed) in stockNeeded {
+        for (materialId, needed) in stockToDeduct {
             let newQuantity = max(0, (stockBefore[materialId] ?? 0) - needed)
             try await materialService.updateQuantity(id: materialId, quantity: newQuantity)
         }
