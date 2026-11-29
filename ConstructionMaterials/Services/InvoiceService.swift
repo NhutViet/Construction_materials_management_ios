@@ -102,7 +102,9 @@ struct InvoiceService {
         let deliveredAmount = item.deliveredAmount ?? roundMoney(delivered * originalPrice)
 
         if locked {
-            let lockedPrice = item.lockedUnitPrice ?? originalPrice
+            // Chốt theo giá đang áp dụng cho phần còn lại (có thể đã được cập nhật
+            // khi giá bán vật tư thay đổi), không quay về giá lúc tạo hóa đơn.
+            let lockedPrice = item.isLocked ? (item.lockedUnitPrice ?? item.unitPrice) : item.unitPrice
             item.priceLocked = true
             item.lockedUnitPrice = lockedPrice
             item.priceLockedAt = Formatters.nowIso()
@@ -718,6 +720,9 @@ extension InvoiceService {
             updatedInvoices.append(updated)
         }
 
+        if !updatedInvoices.isEmpty {
+            NotificationCenter.default.post(name: .invoicesDidChange, object: nil)
+        }
         return updatedInvoices
     }
 }

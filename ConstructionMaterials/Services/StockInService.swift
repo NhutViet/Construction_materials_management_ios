@@ -14,6 +14,7 @@ enum StockInServiceError: LocalizedError {
 struct StockInService {
     private var client: SupabaseClient { SupabaseManager.shared.client }
     private var materialService = MaterialService()
+    private var invoiceService = InvoiceService()
 
     func fetchStockIns() async throws -> [StockIn] {
         let stockIns: [StockIn] = try await client
@@ -158,6 +159,19 @@ struct StockInService {
                     )
                 }
                 throw error
+            }
+
+            // Giá bán thay đổi: cập nhật phần chưa giao của hóa đơn chưa chốt giá.
+            // Lỗi ở bước này không được làm hỏng phiếu nhập đã lưu thành công.
+            for update in updates where abs(update.newPrice - update.oldPrice) > 0.001 {
+                do {
+                    _ = try await invoiceService.repriceRemainingItems(
+                        materialId: update.id,
+                        newPrice: update.newPrice
+                    )
+                } catch {
+                    print("Không cập nhật được giá hóa đơn cho vật tư \(update.id): \(error)")
+                }
             }
         } catch {
             // Không để lại phiếu nhập nếu tồn kho không cập nhật được.
