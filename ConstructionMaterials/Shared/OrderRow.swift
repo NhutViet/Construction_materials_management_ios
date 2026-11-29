@@ -16,6 +16,11 @@ struct OrderRow: View {
                     Text(invoice.customerPhoneValue)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if let deliveryDate = invoice.deliveryDate, !deliveryDate.isEmpty {
+                        Label("Giao \(Formatters.date(deliveryDate))", systemImage: "calendar")
+                            .font(.caption2)
+                            .foregroundStyle(AppTheme.info)
+                    }
                 }
                 Spacer()
                 StatusChip(

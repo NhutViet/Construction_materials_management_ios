@@ -119,6 +119,9 @@ struct OrderDetailView: View {
             DetailInfoRow(label: "Số hóa đơn", value: invoice.invoiceNumber)
             DetailInfoRow(label: "Điện thoại", value: invoice.customerPhoneValue)
             DetailInfoRow(label: "Địa chỉ", value: invoice.customerAddressValue)
+            if let deliveryDate = invoice.deliveryDate, !deliveryDate.isEmpty {
+                DetailInfoRow(label: "Ngày giao", value: Formatters.date(deliveryDate))
+            }
             DetailInfoRow(
                 label: "Thanh toán",
                 value: PaymentStatus.text(invoice.paymentStatus),

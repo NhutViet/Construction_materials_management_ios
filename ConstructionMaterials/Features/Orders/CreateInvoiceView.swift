@@ -18,6 +18,7 @@ struct CreateInvoiceView: View {
     @State private var discountRate: Double = 0
     @State private var paidAmount: Double = 0
     @State private var paymentMethod = "cash"
+    @State private var deliveryDate = Date()
     @State private var notes = ""
 
     @State private var isLoading = true
@@ -225,6 +226,21 @@ struct CreateInvoiceView: View {
                         FormTotalRow(title: "Còn lại", value: Formatters.money(max(0, total - paidAmount)), color: AppTheme.danger)
                     }
 
+                    FormSection(title: "Giao hàng") {
+                        DatePicker(
+                            "Ngày giao hàng",
+                            selection: $deliveryDate,
+                            displayedComponents: [.date]
+                        )
+                        .font(.subheadline)
+                        .datePickerStyle(.compact)
+                        .tint(AppTheme.primary)
+
+                        Text("Ngày dự kiến giao hàng cho khách.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
                     FormSection(title: "Ghi chú") {
                         FormField(
                             title: "Ghi chú",
@@ -292,6 +308,7 @@ struct CreateInvoiceView: View {
                     discountRate: discountRate,
                     paidAmount: max(0, min(paidAmount, total)),
                     paymentMethod: paymentMethod,
+                    deliveryDate: Formatters.isoWithFractionalSeconds.string(from: deliveryDate),
                     notes: notes,
                     profile: profile
                 )

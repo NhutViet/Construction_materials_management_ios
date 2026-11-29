@@ -366,6 +366,7 @@ extension InvoiceService {
         discountRate: Double,
         paidAmount: Double,
         paymentMethod: String,
+        deliveryDate: String?,
         notes: String,
         profile: Profile
     ) async throws -> Invoice {
@@ -415,7 +416,7 @@ extension InvoiceService {
             paidAmount: payment.paid,
             remainingAmount: payment.remaining,
             notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
-            deliveryDate: nil,
+            deliveryDate: deliveryDate,
             createdBy: profile.id,
             isDeleted: false,
             createdAt: now,
