@@ -11,6 +11,7 @@ struct OrderDetailView: View {
     @State private var error: String?
     @State private var showDeliverySheet = false
     @State private var showPaymentSheet = false
+    @State private var showPaymentHistory = false
     @State private var showEditSheet = false
     @State private var showCancelConfirm = false
     @State private var busyItemIndex: Int?
@@ -32,8 +33,8 @@ struct OrderDetailView: View {
                 if let invoice {
                     customerCard(invoice)
                     totalsCard(invoice)
+                    paymentHistoryButton(invoice)
                     itemsSection(invoice)
-                    paymentSection(invoice)
                     historySection
                 } else if isLoading {
                     LoadingStateView()
@@ -85,6 +86,11 @@ struct OrderDetailView: View {
                     notifyInvoiceChanged()
                     Task { await loadPayments() }
                 }
+            }
+        }
+        .sheet(isPresented: $showPaymentHistory) {
+            if let invoice {
+                OrderPaymentHistorySheet(invoice: invoice, records: paymentRecords)
             }
         }
         .sheet(isPresented: $showEditSheet) {
@@ -171,26 +177,39 @@ struct OrderDetailView: View {
         }
     }
 
-    private func paymentSection(_ invoice: Invoice) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Lịch sử thanh toán (\(paymentRecords.count))")
+    private func paymentHistoryButton(_ invoice: Invoice) -> some View {
+        Button {
+            showPaymentHistory = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "creditcard.fill")
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.primary)
+                    .frame(width: 38, height: 38)
+                    .background(AppTheme.primary.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-            if paymentRecords.isEmpty {
-                Text(
-                    invoice.paidValue > 0
-                        ? "Các khoản thanh toán trước đây chưa được ghi lịch sử chi tiết."
-                        : "Chưa có lần thanh toán nào."
-                )
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .appCard()
-            } else {
-                ForEach(paymentRecords) { record in
-                    OrderPaymentRecordCard(record: record)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Lịch sử thanh toán")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(
+                        paymentRecords.isEmpty
+                            ? "Chưa có lần thanh toán nào"
+                            : "\(paymentRecords.count) lần · Đã thanh toán \(Formatters.money(invoice.paidValue))"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
+            .appCard(padding: 14)
         }
+        .buttonStyle(.plain)
     }
 
     private var historySection: some View {
@@ -233,6 +252,7 @@ struct OrderDetailView: View {
             switch screen {
             case "editInvoice": showEditSheet = true
             case "payment": showPaymentSheet = true
+            case "paymentHistory": showPaymentHistory = true
             case "delivery": showDeliverySheet = true
             default: break
             }
@@ -410,57 +430,6 @@ private struct OrderItemCard: View {
         }
         .appCard(padding: 14)
         .opacity(isBusy ? 0.7 : 1)
-    }
-}
-
-private struct OrderPaymentRecordCard: View {
-    let record: PaymentRecord
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(Formatters.money(record.amount))
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(AppTheme.success)
-                    Text(Formatters.dateTime(record.paidAt ?? record.createdAt))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                StatusChip(
-                    text: PaymentStatus.text(record.paymentStatusValue),
-                    color: PaymentStatus.color(record.paymentStatusValue)
-                )
-            }
-
-            HStack(spacing: 12) {
-                Label(record.methodText, systemImage: "creditcard")
-                if let name = record.paidByName, !name.isEmpty {
-                    Label(name, systemImage: "person")
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("Còn lại")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Text(Formatters.money(record.remainingValue))
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(record.remainingValue > 0 ? AppTheme.danger : AppTheme.success)
-                }
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-
-            if let notes = record.notes, !notes.isEmpty {
-                Text("Ghi chú: \(notes)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .appCard(padding: 14)
     }
 }
 
