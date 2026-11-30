@@ -31,6 +31,12 @@ enum Formatters {
         return formatter
     }()
 
+    static let isoDateOnly: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withFullDate]
+        return formatter
+    }()
+
     static let displayDate: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "vi_VN")
@@ -55,7 +61,9 @@ enum Formatters {
 
     static func parseDate(_ raw: String?) -> Date? {
         guard let raw, !raw.isEmpty else { return nil }
-        return isoWithFractionalSeconds.date(from: raw) ?? iso.date(from: raw)
+        return isoWithFractionalSeconds.date(from: raw)
+            ?? iso.date(from: raw)
+            ?? isoDateOnly.date(from: raw)
     }
 
     static func date(_ raw: String?) -> String {

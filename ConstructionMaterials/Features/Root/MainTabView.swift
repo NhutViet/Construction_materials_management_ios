@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct MainTabView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @EnvironmentObject private var reminderRouter: DeliveryReminderRouter
+
     @State private var selectedTab: String = {
         let tab = ProcessInfo.processInfo.environment["IOS_TEST_TAB"] ?? "dashboard"
         let validTabs = ["dashboard", "orders", "stockIn", "deliveryHistory", "inventory"]
@@ -91,6 +94,10 @@ struct MainTabView: View {
             }
         }
         .task {
+            let granted = await DeliveryReminderService.shared.requestAuthorization()
+            if granted {
+                await DeliveryReminderService.shared.syncReminders()
+            }
             #if DEBUG
             if let screen = ProcessInfo.processInfo.environment["IOS_TEST_SCREEN"] {
                 switch screen {
@@ -104,6 +111,19 @@ struct MainTabView: View {
                 }
             }
             #endif
+        }
+        .onReceive(reminderRouter.$openCounter) { _ in
+            guard reminderRouter.pendingInvoiceId != nil else { return }
+            activeMenuPage = nil
+            showSideMenu = false
+            selectedTab = "orders"
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .invoicesDidChange)) { _ in
+            Task { await DeliveryReminderService.shared.syncReminders() }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            Task { await DeliveryReminderService.shared.syncReminders() }
         }
     }
 

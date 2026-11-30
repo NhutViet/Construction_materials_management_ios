@@ -2,7 +2,9 @@ import SwiftUI
 
 @main
 struct ConstructionMaterialsApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var auth = AuthStore()
+    @StateObject private var reminderRouter = DeliveryReminderRouter.shared
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appAppearance") private var appearance = "system"
 
@@ -10,6 +12,7 @@ struct ConstructionMaterialsApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(auth)
+                .environmentObject(reminderRouter)
                 .environment(\.locale, Locale(identifier: "vi_VN"))
                 .preferredColorScheme(preferredColorScheme)
                 .task {

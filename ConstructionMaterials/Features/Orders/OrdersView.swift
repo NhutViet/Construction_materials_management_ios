@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct OrdersView: View {
+    @EnvironmentObject private var reminderRouter: DeliveryReminderRouter
+
     @State private var invoices: [Invoice] = []
     @State private var searchText = ""
     @State private var filters: [String: String] = [:]
@@ -103,9 +105,17 @@ struct OrdersView: View {
             prompt: "Tìm mã HĐ, khách hàng, SĐT"
         )
         .refreshable { await load() }
-        .task { if invoices.isEmpty { await load() } }
+        .task {
+            if invoices.isEmpty { await load() }
+            if let invoiceId = reminderRouter.pendingInvoiceId {
+                openReminderInvoice(invoiceId)
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .invoicesDidChange)) { _ in
             Task { await load() }
+        }
+        .onReceive(reminderRouter.$pendingInvoiceId.compactMap { $0 }) { invoiceId in
+            openReminderInvoice(invoiceId)
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -155,6 +165,24 @@ struct OrdersView: View {
                 showCreate = true
             }
             #endif
+        }
+    }
+
+    @MainActor
+    private func openReminderInvoice(_ invoiceId: String) {
+        guard !invoiceId.isEmpty else { return }
+        if invoices.contains(where: { $0.id == invoiceId }) {
+            debugInvoiceId = invoiceId
+            reminderRouter.clear()
+            return
+        }
+
+        Task {
+            await load()
+            if invoices.contains(where: { $0.id == invoiceId }) {
+                debugInvoiceId = invoiceId
+            }
+            reminderRouter.clear()
         }
     }
 
