@@ -3,10 +3,14 @@ import Charts
 
 struct RevenueView: View {
     @State private var invoices: [Invoice] = []
+    @State private var materials: [Material] = []
+    @State private var stockIns: [StockIn] = []
     @State private var isLoading = true
     @State private var error: String?
 
     private let service = InvoiceService()
+    private let materialService = MaterialService()
+    private let stockInService = StockInService()
 
     private var activeInvoices: [Invoice] {
         invoices.filter { !$0.isCancelled }
@@ -24,14 +28,31 @@ struct RevenueView: View {
         activeInvoices.reduce(0) { $0 + $1.remainingValue }
     }
 
-    private var deliveredValue: Double {
-        activeInvoices.reduce(0) { sum, invoice in
-            sum + invoice.items.reduce(0) { $0 + ($1.deliveredAmount ?? 0) }
+    private var totalCost: Double {
+        let costByMaterial = Dictionary(
+            uniqueKeysWithValues: materials.map { ($0.id, $0.importCost ?? 0) }
+        )
+        return activeInvoices.reduce(0) { total, invoice in
+            total + invoice.items.reduce(0) { itemTotal, item in
+                itemTotal + item.quantity * (costByMaterial[item.materialId ?? ""] ?? 0)
+            }
         }
     }
 
-    private var averageOrder: Double {
-        activeInvoices.isEmpty ? 0 : roundMoney(totalRevenue / Double(activeInvoices.count))
+    private var grossProfit: Double {
+        roundMoney(totalRevenue - totalCost)
+    }
+
+    private var profitMargin: Double {
+        totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0
+    }
+
+    private var supplierPayable: Double {
+        stockIns.reduce(0) { $0 + $1.remainingValue }
+    }
+
+    private var supplierPaid: Double {
+        stockIns.reduce(0) { $0 + $1.paidValue }
     }
 
     private var monthlyRevenue: [MonthRevenue] {
@@ -129,17 +150,18 @@ struct RevenueView: View {
                             color: totalDebt > 0 ? AppTheme.danger : AppTheme.success
                         )
                         SummaryCard(
-                            title: "Giá trị đã giao",
-                            value: Formatters.money(deliveredValue),
-                            subtitle: "Trung bình \(Formatters.money(averageOrder))/đơn",
-                            icon: "shippingbox.fill",
-                            color: AppTheme.info
+                            title: "Lợi nhuận gộp",
+                            value: Formatters.money(grossProfit),
+                            subtitle: "Biên \(Int(profitMargin))% · tạm tính",
+                            icon: "chart.pie.fill",
+                            color: grossProfit >= 0 ? AppTheme.success : AppTheme.danger
                         )
                     }
 
                     chartCard
                     topMaterialsCard
                     paymentCard
+                    supplierCard
                 }
             }
             .padding(AppTheme.screenPadding)
@@ -151,6 +173,12 @@ struct RevenueView: View {
         .refreshable { await load() }
         .task { if invoices.isEmpty { await load() } }
         .onReceive(NotificationCenter.default.publisher(for: .invoicesDidChange)) { _ in
+            Task { await load() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .materialsDidChange)) { _ in
+            Task { await load() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .stockInsDidChange)) { _ in
             Task { await load() }
         }
         .toolbar {
@@ -234,6 +262,39 @@ struct RevenueView: View {
         .appCard()
     }
 
+    private var supplierCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Công nợ nhà cung cấp")
+
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Còn nợ NCC")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(Formatters.money(supplierPayable))
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(supplierPayable > 0 ? AppTheme.danger : AppTheme.success)
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text("Đã trả NCC")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(Formatters.money(supplierPaid))
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(AppTheme.success)
+                }
+            }
+
+            Text("\(stockIns.count) phiếu nhập")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .appCard()
+    }
+
     private var paymentCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Tình trạng thanh toán")
@@ -273,7 +334,12 @@ struct RevenueView: View {
         isLoading = true
         error = nil
         do {
-            invoices = try await service.fetchInvoices()
+            async let invoicesTask = service.fetchInvoices()
+            async let materialsTask = materialService.fetchMaterials()
+            async let stockInsTask = stockInService.fetchStockIns()
+            invoices = try await invoicesTask
+            materials = (try? await materialsTask) ?? []
+            stockIns = (try? await stockInsTask) ?? []
         } catch {
             if !error.isCancellation {
                 self.error = error.userFacingMessage
