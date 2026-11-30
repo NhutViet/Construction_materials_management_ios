@@ -102,7 +102,7 @@ struct RevenueView: View {
         return totals
             .map { MaterialRevenue(name: $0.key, quantity: $0.value.quantity, revenue: roundMoney($0.value.revenue)) }
             .sorted { $0.revenue > $1.revenue }
-            .prefix(6)
+            .prefix(5)
             .map { $0 }
     }
 
