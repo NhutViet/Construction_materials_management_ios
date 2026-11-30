@@ -6,6 +6,7 @@ struct OrderDetailView: View {
     @EnvironmentObject private var auth: AuthStore
     @State private var invoice: Invoice?
     @State private var records: [DeliveryRecord] = []
+    @State private var paymentRecords: [PaymentRecord] = []
     @State private var isLoading = true
     @State private var error: String?
     @State private var showDeliverySheet = false
@@ -15,6 +16,7 @@ struct OrderDetailView: View {
     @State private var busyItemIndex: Int?
 
     private let service = InvoiceService()
+    private let paymentService = PaymentService()
 
     private var batches: [DeliveryBatch] {
         DeliveryBatch.group(records)
@@ -31,6 +33,7 @@ struct OrderDetailView: View {
                     customerCard(invoice)
                     totalsCard(invoice)
                     itemsSection(invoice)
+                    paymentSection(invoice)
                     historySection
                 } else if isLoading {
                     LoadingStateView()
@@ -80,6 +83,7 @@ struct OrderDetailView: View {
                 PaymentSheet(invoice: invoice) { updated in
                     self.invoice = updated
                     notifyInvoiceChanged()
+                    Task { await loadPayments() }
                 }
             }
         }
@@ -88,6 +92,7 @@ struct OrderDetailView: View {
                 EditInvoiceView(invoice: invoice) { updated in
                     self.invoice = updated
                     notifyInvoiceChanged()
+                    Task { await loadPayments() }
                 }
             }
         }
@@ -166,6 +171,28 @@ struct OrderDetailView: View {
         }
     }
 
+    private func paymentSection(_ invoice: Invoice) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Lịch sử thanh toán (\(paymentRecords.count))")
+
+            if paymentRecords.isEmpty {
+                Text(
+                    invoice.paidValue > 0
+                        ? "Các khoản thanh toán trước đây chưa được ghi lịch sử chi tiết."
+                        : "Chưa có lần thanh toán nào."
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .appCard()
+            } else {
+                ForEach(paymentRecords) { record in
+                    OrderPaymentRecordCard(record: record)
+                }
+            }
+        }
+    }
+
     private var historySection: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Lịch sử giao hàng")
@@ -191,8 +218,10 @@ struct OrderDetailView: View {
         do {
             async let invoiceTask = service.fetchInvoice(id: invoiceId)
             async let recordsTask = service.fetchDeliveryRecords(invoiceId: invoiceId)
+            async let paymentsTask = paymentService.fetchPaymentRecords(invoiceId: invoiceId)
             invoice = try await invoiceTask
             records = try await recordsTask
+            paymentRecords = (try? await paymentsTask) ?? []
         } catch {
             if !error.isCancellation {
                 self.error = error.userFacingMessage
@@ -216,6 +245,14 @@ struct OrderDetailView: View {
         guard let invoice else { return }
         if let fetched = try? await service.fetchDeliveryRecords(invoiceId: invoice.id) {
             records = fetched
+        }
+    }
+
+    @MainActor
+    private func loadPayments() async {
+        guard let invoice else { return }
+        if let fetched = try? await paymentService.fetchPaymentRecords(invoiceId: invoice.id) {
+            paymentRecords = fetched
         }
     }
 
@@ -373,6 +410,57 @@ private struct OrderItemCard: View {
         }
         .appCard(padding: 14)
         .opacity(isBusy ? 0.7 : 1)
+    }
+}
+
+private struct OrderPaymentRecordCard: View {
+    let record: PaymentRecord
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(Formatters.money(record.amount))
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.success)
+                    Text(Formatters.dateTime(record.paidAt ?? record.createdAt))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                StatusChip(
+                    text: PaymentStatus.text(record.paymentStatusValue),
+                    color: PaymentStatus.color(record.paymentStatusValue)
+                )
+            }
+
+            HStack(spacing: 12) {
+                Label(record.methodText, systemImage: "creditcard")
+                if let name = record.paidByName, !name.isEmpty {
+                    Label(name, systemImage: "person")
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("Còn lại")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(Formatters.money(record.remainingValue))
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(record.remainingValue > 0 ? AppTheme.danger : AppTheme.success)
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+
+            if let notes = record.notes, !notes.isEmpty {
+                Text("Ghi chú: \(notes)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .appCard(padding: 14)
     }
 }
 

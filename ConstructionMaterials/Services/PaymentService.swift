@@ -15,6 +15,17 @@ struct PaymentService {
         return records
     }
 
+    func fetchPaymentRecords(invoiceId: String) async throws -> [PaymentRecord] {
+        let records: [PaymentRecord] = try await client
+            .from("payment_records")
+            .select()
+            .eq("invoiceId", value: invoiceId)
+            .order("paidAt", ascending: false)
+            .execute()
+            .value
+        return records
+    }
+
     func createPaymentRecord(_ record: PaymentRecordInsert) async throws -> PaymentRecord {
         let created: PaymentRecord = try await client
             .from("payment_records")

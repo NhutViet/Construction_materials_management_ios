@@ -142,12 +142,16 @@ struct OrdersView: View {
         }
         .task {
             #if DEBUG
-            if !invoices.isEmpty, debugInvoiceId == nil,
-               let screen = ProcessInfo.processInfo.environment["IOS_TEST_SCREEN"],
+            let environment = ProcessInfo.processInfo.environment
+            if let number = environment["IOS_TEST_INVOICE_NUMBER"],
+               let invoice = invoices.first(where: { $0.invoiceNumber == number }) {
+                debugInvoiceId = invoice.id
+            } else if !invoices.isEmpty, debugInvoiceId == nil,
+               let screen = environment["IOS_TEST_SCREEN"],
                ["orderDetail", "editInvoice", "payment", "delivery"].contains(screen) {
                 debugInvoiceId = invoices.first?.id
             }
-            if ProcessInfo.processInfo.environment["IOS_TEST_SCREEN"] == "createInvoice" {
+            if environment["IOS_TEST_SCREEN"] == "createInvoice" {
                 showCreate = true
             }
             #endif
@@ -167,7 +171,11 @@ struct OrdersView: View {
         }
         isLoading = false
         #if DEBUG
-        if let screen = ProcessInfo.processInfo.environment["IOS_TEST_SCREEN"] {
+        let environment = ProcessInfo.processInfo.environment
+        if let number = environment["IOS_TEST_INVOICE_NUMBER"],
+           let invoice = invoices.first(where: { $0.invoiceNumber == number }) {
+            debugInvoiceId = invoice.id
+        } else if let screen = environment["IOS_TEST_SCREEN"] {
             if ["orderDetail", "editInvoice", "payment", "delivery"].contains(screen),
                debugInvoiceId == nil {
                 debugInvoiceId = invoices.first?.id
