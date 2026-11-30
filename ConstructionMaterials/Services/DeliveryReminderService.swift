@@ -62,7 +62,7 @@ final class DeliveryReminderService {
         let now = Date()
         let today = calendar.startOfDay(for: now)
         let dueDay = calendar.startOfDay(for: deliveryDate)
-        let eightToday = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: today) ?? now
+        let sixToday = calendar.date(bySettingHour: 6, minute: 0, second: 0, of: today) ?? now
         let remainingQuantity = invoice.remainingItems.reduce(0) { $0 + $1.item.remaining }
         let remainingUnits = Set(invoice.remainingItems.map(\.item.unitValue))
         let remainingText = remainingUnits.count == 1
@@ -75,20 +75,20 @@ final class DeliveryReminderService {
 
         let request: UNNotificationRequest
 
-        if dueDay < today || (dueDay == today && now >= eightToday) {
-            // Đơn đã quá ngày giao (hoặc đã qua 8:00 của ngày giao): nhắc lại mỗi 8:00 sáng.
+        if dueDay < today || (dueDay == today && now >= sixToday) {
+            // Đơn đã quá ngày giao (hoặc đã qua 6:00 của ngày giao): nhắc lại mỗi 6:00 sáng.
             let identifier = "\(identifierPrefix)overdue-\(invoice.id)"
             content.title = "Đơn giao quá hạn"
             content.body = "\(invoice.invoiceNumber) · \(invoice.customerName). \(remainingText)"
             var components = DateComponents()
-            components.hour = 8
+            components.hour = 6
             components.minute = 0
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
             request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
         } else {
-            // Đơn sắp đến ngày giao: nhắc một lần lúc 8:00 sáng ngày giao.
+            // Đơn sắp đến ngày giao: nhắc một lần lúc 6:00 sáng ngày giao.
             let identifier = "\(identifierPrefix)due-\(invoice.id)"
-            let fireDate = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: dueDay) ?? dueDay
+            let fireDate = calendar.date(bySettingHour: 6, minute: 0, second: 0, of: dueDay) ?? dueDay
             content.title = "Nhắc giao hàng"
             content.body = "Hôm nay giao \(invoice.invoiceNumber) cho \(invoice.customerName). \(remainingText)"
             let components = calendar.dateComponents(
