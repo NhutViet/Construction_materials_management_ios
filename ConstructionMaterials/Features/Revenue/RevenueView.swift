@@ -47,6 +47,10 @@ struct RevenueView: View {
         totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0
     }
 
+    private var paymentRate: Double {
+        totalRevenue > 0 ? (totalPaid / totalRevenue) * 100 : 0
+    }
+
     private var supplierPayable: Double {
         stockIns.reduce(0) { $0 + $1.remainingValue }
     }
@@ -138,7 +142,7 @@ struct RevenueView: View {
                         SummaryCard(
                             title: "Đã thu",
                             value: Formatters.money(totalPaid),
-                            subtitle: totalRevenue > 0 ? "\(Int((totalPaid / totalRevenue) * 100))%" : "0%",
+                            subtitle: String(format: "%.1f%%", paymentRate),
                             icon: "checkmark.circle.fill",
                             color: AppTheme.success
                         )
@@ -152,7 +156,7 @@ struct RevenueView: View {
                         SummaryCard(
                             title: "Lợi nhuận gộp",
                             value: Formatters.money(grossProfit),
-                            subtitle: "Biên \(Int(profitMargin))% · tạm tính",
+                            subtitle: String(format: "Biên %.1f%% · tạm tính", profitMargin),
                             icon: "chart.pie.fill",
                             color: grossProfit >= 0 ? AppTheme.success : AppTheme.danger
                         )
