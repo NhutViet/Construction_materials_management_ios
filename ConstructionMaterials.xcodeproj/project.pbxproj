@@ -14,6 +14,7 @@
 		16912344313A54A0196F3D62 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = D04EC8ABDBA92B27BA455DAE /* Supabase */; };
 		1784004ED8C9AC8087300537 /* Material.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBECF31B32CE01F7CDF54B2A /* Material.swift */; };
 		1BDC5A55A12218A7A22A2334 /* PaymentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE23868A6A68A6CE36D33709 /* PaymentService.swift */; };
+		1C231C83A52C6F3C387A0086 /* VietQR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92183BF9674DB3D0593C39D2 /* VietQR.swift */; };
 		2477BC96AE18B49D281F9E6E /* InventoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E8C4D009DA361B4F37948E /* InventoryView.swift */; };
 		2942FA16B9A5A88B0FFBA57D /* ConstructionMaterialsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AC7935B8B7A7BCC0E4959A3 /* ConstructionMaterialsApp.swift */; };
 		296A67DF96714B0FF9745466 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 948F7F6F9FA4869601D2F482 /* ProfileView.swift */; };
@@ -94,6 +95,7 @@
 		79DEEB107F8B90B682AE7F40 /* CustomersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomersView.swift; sourceTree = "<group>"; };
 		81CE24220BC0E093A920641C /* DeliveryRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeliveryRecord.swift; sourceTree = "<group>"; };
 		885B0BC8BD62B264068C1CC7 /* LoadingStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoadingStateView.swift; sourceTree = "<group>"; };
+		92183BF9674DB3D0593C39D2 /* VietQR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VietQR.swift; sourceTree = "<group>"; };
 		9480EC6D50ECCA98EAFFED38 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		948F7F6F9FA4869601D2F482 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		979B8F4626504861DD9C6CF6 /* ConstructionMaterials.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ConstructionMaterials.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -289,6 +291,7 @@
 				C9F2FCD47C725EF45F84B2CC /* StatusStyles.swift */,
 				33389B805F0F44CAE0FA9C07 /* SupabaseManager.swift */,
 				3DCE7D403BEE4B8FDD29F7D2 /* Theme.swift */,
+				92183BF9674DB3D0593C39D2 /* VietQR.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -522,6 +525,7 @@
 				EB91C8AD0F138F8FD5E312AD /* SupabaseManager.swift in Sources */,
 				AC5FF880B53D137CC490727D /* Theme.swift in Sources */,
 				FBD1D0529A39F7AB4CEFCFF1 /* VideoSplashView.swift in Sources */,
+				1C231C83A52C6F3C387A0086 /* VietQR.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
