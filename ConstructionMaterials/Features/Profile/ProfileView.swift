@@ -54,7 +54,9 @@ struct ProfileView: View {
         }
         .task {
             #if DEBUG
-            if ProcessInfo.processInfo.environment["IOS_TEST_SCREEN"] == "profileEdit" {
+            let environment = ProcessInfo.processInfo.environment
+            if environment["IOS_TEST_SCREEN"] == "profileEdit"
+                || environment["IOS_TEST_BANK_PICKER"] == "1" {
                 showEditProfile = true
             }
             #endif
