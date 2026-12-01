@@ -14,7 +14,7 @@ struct EditInvoiceView: View {
     @State private var customerPhone: String
     @State private var customerAddress: String
     @State private var taxRate: Double
-    @State private var discountRate: Double
+    @State private var discountAmount: Double
     @State private var paymentMethod: String
     @State private var notes: String
     @State private var hasDeliveryDate: Bool
@@ -34,7 +34,10 @@ struct EditInvoiceView: View {
         _customerPhone = State(initialValue: invoice.customerPhone ?? "")
         _customerAddress = State(initialValue: invoice.customerAddress ?? "")
         _taxRate = State(initialValue: invoice.taxRate ?? 0)
-        _discountRate = State(initialValue: invoice.discountRate ?? 0)
+        let initialSubtotal = roundMoney(invoice.items.reduce(0) { $0 + $1.totalPrice })
+        let storedDiscount = invoice.discountAmount ?? 0
+        let rateDiscount = roundMoney(initialSubtotal * (invoice.discountRate ?? 0) / 100)
+        _discountAmount = State(initialValue: storedDiscount > 0 ? storedDiscount : rateDiscount)
         _paymentMethod = State(initialValue: invoice.paymentMethod ?? "cash")
         _notes = State(initialValue: invoice.notes ?? "")
         let parsedDate = Formatters.parseDate(invoice.deliveryDate)
@@ -50,12 +53,12 @@ struct EditInvoiceView: View {
         roundMoney(subtotal * taxRate / 100)
     }
 
-    private var discountAmount: Double {
-        roundMoney(subtotal * discountRate / 100)
+    private var appliedDiscount: Double {
+        roundMoney(min(max(0, discountAmount), subtotal))
     }
 
     private var total: Double {
-        roundMoney(subtotal + taxAmount - discountAmount)
+        roundMoney(subtotal + taxAmount - appliedDiscount)
     }
 
     private var availableMaterials: [Material] {
@@ -196,7 +199,7 @@ struct EditInvoiceView: View {
                     }
 
                     FormSection(title: "Thanh toán") {
-                        FormNumberRow(title: "Giảm giá", value: $discountRate, suffix: "%", width: 66)
+                        FormNumberRow(title: "Giảm giá", value: $discountAmount, suffix: "đ")
                         FormNumberRow(title: "Thuế", value: $taxRate, suffix: "%", width: 66)
 
                         FormPickerRow(title: "Phương thức") {
@@ -212,7 +215,7 @@ struct EditInvoiceView: View {
 
                     FormSection(title: "Tổng cộng") {
                         FormTotalRow(title: "Tạm tính", value: Formatters.money(subtotal))
-                        FormTotalRow(title: "Giảm giá", value: "-\(Formatters.money(discountAmount))", color: AppTheme.warning)
+                        FormTotalRow(title: "Giảm giá", value: "-\(Formatters.money(appliedDiscount))", color: AppTheme.warning)
                         FormTotalRow(title: "Thuế", value: Formatters.money(taxAmount))
                         Divider()
                         FormTotalRow(title: "Tổng cộng", value: Formatters.money(total), isTotal: true, color: AppTheme.primary)
@@ -296,7 +299,7 @@ struct EditInvoiceView: View {
                     customerPhone: customerPhone,
                     customerAddress: customerAddress,
                     taxRate: taxRate,
-                    discountRate: discountRate,
+                    discountAmount: appliedDiscount,
                     paymentMethod: paymentMethod,
                     notes: notes,
                     deliveryDate: deliveryDateValue,

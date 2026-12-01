@@ -39,6 +39,15 @@ struct InvoiceService {
     private var materialService = MaterialService()
     private var paymentService = PaymentService()
 
+    /// Hóa đơn cũ dùng % thì tính lại theo %; hóa đơn mới dùng số tiền giảm cố định.
+    private func effectiveDiscountAmount(invoice: Invoice, items: [InvoiceItem]) -> Double {
+        if let rate = invoice.discountRate, rate > 0.0001 {
+            let subtotal = items.reduce(0) { $0 + $1.totalPrice }
+            return roundMoney(subtotal * rate / 100)
+        }
+        return invoice.discountAmount ?? 0
+    }
+
     func fetchInvoices() async throws -> [Invoice] {
         let invoices: [Invoice] = try await client
             .from("invoices")
@@ -128,7 +137,7 @@ struct InvoiceService {
         let totals = InvoiceTotals(
             items: items,
             taxRate: invoice.taxRate ?? 0,
-            discountRate: invoice.discountRate ?? 0
+            discountAmount: effectiveDiscountAmount(invoice: invoice, items: items)
         )
         let payment = PaymentResult(paid: invoice.paidValue, total: totals.total)
 
@@ -284,7 +293,7 @@ struct InvoiceService {
         let totals = InvoiceTotals(
             items: items,
             taxRate: invoice.taxRate ?? 0,
-            discountRate: invoice.discountRate ?? 0
+            discountAmount: effectiveDiscountAmount(invoice: invoice, items: items)
         )
         let payment = PaymentResult(paid: invoice.paidValue, total: totals.total)
 
@@ -366,7 +375,7 @@ extension InvoiceService {
         customerAddress: String,
         drafts: [InvoiceDraftItem],
         taxRate: Double,
-        discountRate: Double,
+        discountAmount: Double,
         paidAmount: Double,
         paymentMethod: String,
         deliveryDate: String?,
@@ -393,7 +402,7 @@ extension InvoiceService {
             )
         }
 
-        let totals = InvoiceTotals(items: items, taxRate: taxRate, discountRate: discountRate)
+        let totals = InvoiceTotals(items: items, taxRate: taxRate, discountAmount: discountAmount)
         let payment = PaymentResult(paid: paidAmount, total: totals.total)
         let now = Formatters.nowIso()
         let suffix = String(Int(Date().timeIntervalSince1970 * 1000)).suffix(8)
@@ -410,7 +419,7 @@ extension InvoiceService {
             subtotal: totals.subtotal,
             taxRate: taxRate,
             taxAmount: totals.taxAmount,
-            discountRate: discountRate,
+            discountRate: 0,
             discountAmount: totals.discountAmount,
             totalAmount: totals.total,
             status: "pending",
@@ -534,7 +543,7 @@ extension InvoiceService {
         customerPhone: String,
         customerAddress: String,
         taxRate: Double,
-        discountRate: Double,
+        discountAmount: Double,
         paymentMethod: String,
         notes: String,
         deliveryDate: String?,
@@ -604,7 +613,7 @@ extension InvoiceService {
             }
         }
 
-        let totals = InvoiceTotals(items: items, taxRate: taxRate, discountRate: discountRate)
+        let totals = InvoiceTotals(items: items, taxRate: taxRate, discountAmount: discountAmount)
         let payment = PaymentResult(paid: invoice.paidValue, total: totals.total)
         let payload = InvoiceEditPayload(
             customerName: name,
@@ -614,7 +623,7 @@ extension InvoiceService {
             subtotal: totals.subtotal,
             taxRate: taxRate,
             taxAmount: totals.taxAmount,
-            discountRate: discountRate,
+            discountRate: 0,
             discountAmount: totals.discountAmount,
             totalAmount: totals.total,
             paymentMethod: paymentMethod,
@@ -722,7 +731,7 @@ extension InvoiceService {
             let totals = InvoiceTotals(
                 items: items,
                 taxRate: invoice.taxRate ?? 0,
-                discountRate: invoice.discountRate ?? 0
+                discountAmount: effectiveDiscountAmount(invoice: invoice, items: items)
             )
             let payment = PaymentResult(paid: invoice.paidValue, total: totals.total)
             let payload = InvoiceUpdatePayload(

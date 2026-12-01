@@ -15,7 +15,7 @@ struct CreateInvoiceView: View {
     @State private var customerPhone = ""
     @State private var customerAddress = ""
     @State private var taxRate: Double = 0
-    @State private var discountRate: Double = 0
+    @State private var discountAmount: Double = 0
     @State private var paidAmount: Double = 0
     @State private var paymentMethod = "cash"
     @State private var deliveryDate = Date()
@@ -44,12 +44,12 @@ struct CreateInvoiceView: View {
         roundMoney(subtotal * taxRate / 100)
     }
 
-    private var discountAmount: Double {
-        roundMoney(subtotal * discountRate / 100)
+    private var appliedDiscount: Double {
+        roundMoney(min(max(0, discountAmount), subtotal))
     }
 
     private var total: Double {
-        roundMoney(subtotal + taxAmount - discountAmount)
+        roundMoney(subtotal + taxAmount - appliedDiscount)
     }
 
     var body: some View {
@@ -203,7 +203,7 @@ struct CreateInvoiceView: View {
                     }
 
                     FormSection(title: "Thanh toán") {
-                        FormNumberRow(title: "Giảm giá", value: $discountRate, suffix: "%", width: 66)
+                        FormNumberRow(title: "Giảm giá", value: $discountAmount, suffix: "đ")
                         FormNumberRow(title: "Thuế", value: $taxRate, suffix: "%", width: 66)
 
                         FormPickerRow(title: "Phương thức") {
@@ -221,7 +221,7 @@ struct CreateInvoiceView: View {
 
                     FormSection(title: "Tổng cộng") {
                         FormTotalRow(title: "Tạm tính", value: Formatters.money(subtotal))
-                        FormTotalRow(title: "Giảm giá", value: "-\(Formatters.money(discountAmount))", color: AppTheme.warning)
+                        FormTotalRow(title: "Giảm giá", value: "-\(Formatters.money(appliedDiscount))", color: AppTheme.warning)
                         FormTotalRow(title: "Thuế", value: Formatters.money(taxAmount))
                         Divider()
                         FormTotalRow(title: "Tổng cộng", value: Formatters.money(total), isTotal: true, color: AppTheme.primary)
@@ -307,7 +307,7 @@ struct CreateInvoiceView: View {
                     customerAddress: customerAddress,
                     drafts: drafts,
                     taxRate: taxRate,
-                    discountRate: discountRate,
+                    discountAmount: appliedDiscount,
                     paidAmount: max(0, min(paidAmount, total)),
                     paymentMethod: paymentMethod,
                     deliveryDate: Formatters.isoWithFractionalSeconds.string(from: deliveryDate),

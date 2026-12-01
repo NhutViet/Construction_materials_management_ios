@@ -185,12 +185,22 @@ struct InvoiceTotals {
     let discountAmount: Double
     let total: Double
 
-    init(items: [InvoiceItem], taxRate: Double, discountRate: Double) {
+    init(items: [InvoiceItem], taxRate: Double, discountAmount: Double) {
         let subtotalValue = roundMoney(items.reduce(0) { $0 + $1.totalPrice })
+        let discountValue = roundMoney(min(max(0, discountAmount), subtotalValue))
         subtotal = subtotalValue
         taxAmount = roundMoney(subtotalValue * taxRate / 100)
-        discountAmount = roundMoney(subtotalValue * discountRate / 100)
-        total = roundMoney(subtotalValue + taxAmount - discountAmount)
+        self.discountAmount = discountValue
+        total = roundMoney(subtotalValue + taxAmount - discountValue)
+    }
+
+    init(items: [InvoiceItem], taxRate: Double, discountRate: Double) {
+        let subtotalValue = roundMoney(items.reduce(0) { $0 + $1.totalPrice })
+        self.init(
+            items: items,
+            taxRate: taxRate,
+            discountAmount: roundMoney(subtotalValue * discountRate / 100)
+        )
     }
 }
 
