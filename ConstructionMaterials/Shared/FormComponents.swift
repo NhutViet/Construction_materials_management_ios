@@ -57,33 +57,116 @@ struct FormField: View {
     }
 }
 
+struct NumericTextField: View {
+    @Binding var value: Double
+    var placeholder: String = "Nhập số"
+    var alignment: TextAlignment = .leading
+    var font: Font = .subheadline
+
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        TextField(placeholder, text: $text)
+            .font(font)
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(alignment)
+            .focused($isFocused)
+            .onAppear {
+                text = display(value)
+            }
+            .onChange(of: text) { _, newValue in
+                let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.isEmpty {
+                    value = 0
+                } else if let parsed = parse(newValue) {
+                    value = parsed
+                }
+            }
+            .onChange(of: value) { _, newValue in
+                let parsed = parse(text)
+                if !isFocused || parsed == nil || abs((parsed ?? 0) - newValue) > 0.0001 {
+                    text = isFocused ? raw(newValue) : display(newValue)
+                }
+            }
+            .onChange(of: isFocused) { _, focused in
+                text = focused ? raw(value) : display(value)
+            }
+    }
+
+    private func display(_ value: Double) -> String {
+        abs(value) < 0.0001 ? "" : Formatters.number(value)
+    }
+
+    private func raw(_ value: Double) -> String {
+        guard abs(value) >= 0.0001 else { return "" }
+        if value.rounded() == value {
+            return String(Int(value))
+        }
+        return String(value).replacingOccurrences(of: ".", with: ",")
+    }
+
+    private func parse(_ text: String) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        if trimmed.contains(",") {
+            let normalized = trimmed
+                .replacingOccurrences(of: ".", with: "")
+                .replacingOccurrences(of: ",", with: ".")
+            return Double(normalized)
+        }
+
+        let dotCount = trimmed.filter { $0 == "." }.count
+        if dotCount > 1 {
+            return Double(trimmed.replacingOccurrences(of: ".", with: ""))
+        }
+
+        if dotCount == 1,
+           let dotIndex = trimmed.firstIndex(of: ".") {
+            let decimals = trimmed[trimmed.index(after: dotIndex)...]
+            if decimals.count == 3, decimals.allSatisfy(\.isNumber) {
+                return Double(trimmed.replacingOccurrences(of: ".", with: ""))
+            }
+        }
+
+        return Double(trimmed)
+    }
+}
+
 struct FormNumberRow: View {
     let title: String
     @Binding var value: Double
     var suffix: String?
-    var width: CGFloat = 100
+    var width: CGFloat? = nil
+    var placeholder: String = "Nhập số"
+    var icon: String? = "number"
 
     var body: some View {
-        HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.subheadline)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
 
-            Spacer()
+            HStack(spacing: 8) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(AppTheme.primary)
+                        .frame(width: 18)
+                }
 
-            TextField("0", value: $value, format: .number)
-                .font(.subheadline.weight(.medium))
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .frame(width: width)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 9)
-                .background(AppTheme.background, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                NumericTextField(value: $value, placeholder: placeholder)
 
-            if let suffix {
-                Text(suffix)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if let suffix {
+                    Text(suffix)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            .background(AppTheme.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
 }

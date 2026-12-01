@@ -109,11 +109,13 @@ struct EditInvoiceView: View {
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
 
-                                    TextField("0", value: $item.quantity, format: .number)
-                                        .font(.subheadline.weight(.medium))
-                                        .keyboardType(.decimalPad)
-                                        .multilineTextAlignment(.trailing)
-                                        .frame(width: 64)
+                                    NumericTextField(
+                                        value: $item.quantity,
+                                        placeholder: "SL",
+                                        alignment: .trailing,
+                                        font: .subheadline.weight(.medium)
+                                    )
+                                    .frame(width: 64)
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 7)
                                         .background(AppTheme.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))

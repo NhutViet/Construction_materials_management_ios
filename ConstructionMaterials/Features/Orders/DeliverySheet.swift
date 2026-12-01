@@ -84,7 +84,7 @@ struct DeliverySheet: View {
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
 
-                                        TextField("0", text: Binding(
+                                        TextField("SL", text: Binding(
                                             get: { quantities[entry.index] ?? "" },
                                             set: { quantities[entry.index] = $0 }
                                         ))

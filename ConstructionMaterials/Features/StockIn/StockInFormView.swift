@@ -303,14 +303,16 @@ struct StockInFormView: View {
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
 
-                                        TextField("0", value: $draft.quantity, format: .number)
-                                            .font(.subheadline.weight(.medium))
-                                            .keyboardType(.decimalPad)
-                                            .multilineTextAlignment(.trailing)
-                                            .frame(width: 60)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 7)
-                                            .background(AppTheme.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                        NumericTextField(
+                                            value: $draft.quantity,
+                                            placeholder: "SL",
+                                            alignment: .trailing,
+                                            font: .subheadline.weight(.medium)
+                                        )
+                                        .frame(width: 60)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 7)
+                                        .background(AppTheme.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                                         Text(draft.material.unitValue)
                                             .font(.caption)
@@ -318,14 +320,16 @@ struct StockInFormView: View {
 
                                         Spacer()
 
-                                        TextField("Giá", value: $draft.unitPrice, format: .number)
-                                            .font(.caption.weight(.medium))
-                                            .keyboardType(.decimalPad)
-                                            .multilineTextAlignment(.trailing)
-                                            .frame(width: 82)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 7)
-                                            .background(AppTheme.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                        NumericTextField(
+                                            value: $draft.unitPrice,
+                                            placeholder: "Giá",
+                                            alignment: .trailing,
+                                            font: .caption.weight(.medium)
+                                        )
+                                        .frame(width: 82)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 7)
+                                        .background(AppTheme.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                                         Button {
                                             drafts.removeAll { $0.id == draft.id }
