@@ -134,11 +134,6 @@ struct LoginView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .disabled(!canSubmit)
-
-                        Text("Tài khoản test: viet3557 / 123456789")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .center)
                     }
                     .padding(22)
                     .background(AppTheme.card)
