@@ -98,8 +98,8 @@ struct ReturnService {
                 )
             }
 
-            let ordered = item.quantity
-            let effectiveUnitPrice = ordered > 0 ? item.totalPrice / ordered : item.unitPrice
+            let deliveredAmount = item.deliveredAmount ?? roundMoney(item.delivered * item.unitPrice)
+            let effectiveUnitPrice = item.delivered > 0 ? deliveredAmount / item.delivered : item.unitPrice
             let gross = roundMoney(effectiveUnitPrice * draft.quantity)
             let net = roundMoney(gross * netFactor)
             let discountShare = roundMoney(gross - net)

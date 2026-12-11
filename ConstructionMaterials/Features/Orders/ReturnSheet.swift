@@ -47,8 +47,9 @@ struct ReturnSheet: View {
             let already = returnedByIndex[index] ?? 0
             let maxReturn = max(0, roundMoney(delivered - already))
             guard delivered > 0 else { return nil }
-            let effectiveUnitPrice = item.quantity > 0
-                ? item.totalPrice / item.quantity
+            let deliveredValue = item.deliveredAmount ?? roundMoney(delivered * item.unitPrice)
+            let effectiveUnitPrice = delivered > 0
+                ? deliveredValue / delivered
                 : item.unitPrice
             return ReturnRow(
                 index: index,
