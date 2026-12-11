@@ -7,6 +7,7 @@ struct OrderDetailView: View {
     @State private var invoice: Invoice?
     @State private var records: [DeliveryRecord] = []
     @State private var paymentRecords: [PaymentRecord] = []
+    @State private var returnRecords: [ReturnRecord] = []
     @State private var isLoading = true
     @State private var error: String?
     @State private var showDeliverySheet = false
@@ -14,13 +15,31 @@ struct OrderDetailView: View {
     @State private var showPaymentHistory = false
     @State private var showEditSheet = false
     @State private var showCancelConfirm = false
+    @State private var showReturnSheet = false
     @State private var busyItemIndex: Int?
 
     private let service = InvoiceService()
     private let paymentService = PaymentService()
+    private let returnService = ReturnService()
 
     private var batches: [DeliveryBatch] {
         DeliveryBatch.group(records)
+    }
+
+    private var returnedByIndex: [Int: Double] {
+        var totals: [Int: Double] = [:]
+        for record in returnRecords {
+            for entry in record.items {
+                totals[entry.itemIndex, default: 0] = roundMoney(
+                    (totals[entry.itemIndex] ?? 0) + entry.quantity
+                )
+            }
+        }
+        return totals
+    }
+
+    private var totalReturned: Double {
+        roundMoney(returnRecords.reduce(0) { $0 + $1.totalValue })
     }
 
     var body: some View {
@@ -34,7 +53,11 @@ struct OrderDetailView: View {
                     customerCard(invoice)
                     totalsCard(invoice)
                     paymentHistoryButton(invoice)
+                    if invoice.items.contains(where: { $0.delivered > 0 }) {
+                        returnButton(invoice)
+                    }
                     itemsSection(invoice)
+                    returnsSection
                     historySection
                 } else if isLoading {
                     LoadingStateView()
@@ -91,6 +114,17 @@ struct OrderDetailView: View {
         .sheet(isPresented: $showPaymentHistory) {
             if let invoice {
                 OrderPaymentHistorySheet(invoice: invoice, records: paymentRecords)
+            }
+        }
+        .sheet(isPresented: $showReturnSheet) {
+            if let invoice, let profile = auth.profile {
+                ReturnSheet(invoice: invoice, profile: profile) { result in
+                    self.invoice = result.invoice
+                    if !returnRecords.contains(where: { $0.id == result.record.id }) {
+                        returnRecords.insert(result.record, at: 0)
+                    }
+                    notifyInvoiceChanged()
+                }
             }
         }
         .sheet(isPresented: $showEditSheet) {
@@ -167,6 +201,7 @@ struct OrderDetailView: View {
             ForEach(Array(invoice.items.enumerated()), id: \.offset) { index, item in
                 OrderItemCard(
                     item: item,
+                    returnedQuantity: returnedByIndex[index] ?? 0,
                     isLocked: item.isLocked,
                     isBusy: busyItemIndex == index,
                     isDisabled: invoice.isCancelled
@@ -212,6 +247,61 @@ struct OrderDetailView: View {
         .buttonStyle(.plain)
     }
 
+    private func returnButton(_ invoice: Invoice) -> some View {
+        Button {
+            showReturnSheet = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.uturn.backward.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.warning)
+                    .frame(width: 38, height: 38)
+                    .background(AppTheme.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Trả hàng")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(
+                        returnRecords.isEmpty
+                            ? "Chọn mặt hàng đã giao và nhập số lượng trả"
+                            : "Đã trả \(returnRecords.count) lần · \(Formatters.money(totalReturned))"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .appCard(padding: 14)
+        }
+        .buttonStyle(.plain)
+        .disabled(invoice.isCancelled)
+        .opacity(invoice.isCancelled ? 0.6 : 1)
+    }
+
+    private var returnsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Lịch sử trả hàng")
+
+            if returnRecords.isEmpty {
+                Text("Chưa có lần trả hàng nào.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .appCard()
+            } else {
+                ForEach(returnRecords) { record in
+                    ReturnRecordCard(record: record)
+                }
+            }
+        }
+    }
+
     private var historySection: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Lịch sử giao hàng")
@@ -238,9 +328,11 @@ struct OrderDetailView: View {
             async let invoiceTask = service.fetchInvoice(id: invoiceId)
             async let recordsTask = service.fetchDeliveryRecords(invoiceId: invoiceId)
             async let paymentsTask = paymentService.fetchPaymentRecords(invoiceId: invoiceId)
+            async let returnsTask = returnService.fetchReturnRecords(invoiceId: invoiceId)
             invoice = try await invoiceTask
             records = try await recordsTask
             paymentRecords = (try? await paymentsTask) ?? []
+            returnRecords = (try? await returnsTask) ?? []
         } catch {
             if !error.isCancellation {
                 self.error = error.userFacingMessage
@@ -359,6 +451,7 @@ private struct DetailMetric: View {
 
 private struct OrderItemCard: View {
     let item: InvoiceItem
+    let returnedQuantity: Double
     let isLocked: Bool
     let isBusy: Bool
     let isDisabled: Bool
@@ -373,6 +466,11 @@ private struct OrderItemCard: View {
                     Text("Đặt \(Formatters.number(item.quantity)) \(item.unitValue) · Đã giao \(Formatters.number(item.delivered))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if returnedQuantity > 0 {
+                        Text("Đã trả \(Formatters.number(returnedQuantity)) \(item.unitValue) · Còn \(Formatters.number(max(0, item.delivered - returnedQuantity))) \(item.unitValue)")
+                            .font(.caption2)
+                            .foregroundStyle(AppTheme.warning)
+                    }
                 }
                 Spacer()
                 StatusChip(
@@ -430,6 +528,74 @@ private struct OrderItemCard: View {
         }
         .appCard(padding: 14)
         .opacity(isBusy ? 0.7 : 1)
+    }
+}
+
+private struct ReturnRecordCard: View {
+    let record: ReturnRecord
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(record.returnNumber)
+                        .font(.caption.weight(.bold))
+                    Text(Formatters.dateTime(record.returnDate))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text(Formatters.money(record.totalValue))
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(AppTheme.danger)
+            }
+
+            ForEach(record.items) { entry in
+                HStack {
+                    Text(entry.materialName)
+                        .font(.caption)
+                    Text("\(Formatters.number(entry.quantity)) \(entry.unit)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if !entry.restock {
+                        Text("Hư hỏng")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(AppTheme.danger)
+                    }
+                    Text(Formatters.money(entry.netAmount))
+                        .font(.caption.weight(.semibold))
+                }
+            }
+
+            HStack(spacing: 10) {
+                Text(record.settlementText)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                if record.debtOffsetValue > 0 {
+                    Text("Trừ nợ \(Formatters.money(record.debtOffsetValue))")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.success)
+                }
+                if record.refundValue > 0 {
+                    Text("Hoàn \(Formatters.money(record.refundValue))")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.warning)
+                }
+                if record.creditValue > 0 {
+                    Text("Ghi có \(Formatters.money(record.creditValue))")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.info)
+                }
+            }
+
+            if let notes = record.notes, !notes.isEmpty {
+                Text("Ghi chú: \(notes)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .appCard(padding: 14)
     }
 }
 

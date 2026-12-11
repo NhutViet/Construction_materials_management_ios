@@ -3,11 +3,13 @@ import SwiftUI
 struct TodayView: View {
     @State private var invoices: [Invoice] = []
     @State private var materials: [Material] = []
+    @State private var returnRecords: [ReturnRecord] = []
     @State private var isLoading = true
     @State private var error: String?
 
     private let invoiceService = InvoiceService()
     private let materialService = MaterialService()
+    private let returnService = ReturnService()
 
     private var calendar: Calendar { Calendar.current }
 
@@ -23,6 +25,13 @@ struct TodayView: View {
 
     private var costByMaterial: [String: Double] {
         Dictionary(uniqueKeysWithValues: materials.map { ($0.id, $0.importCost ?? 0) })
+    }
+
+    private var todayReturns: [ReturnRecord] {
+        returnRecords.filter { record in
+            guard let date = Formatters.parseDate(record.returnDate) else { return false }
+            return calendar.isDateInToday(date)
+        }
     }
 
     private var soldItems: [TodaySoldItem] {
@@ -57,6 +66,31 @@ struct TodayView: View {
             }
         }
 
+        // Trả hàng hôm nay trừ vào doanh thu, số lượng và giá vốn.
+        for record in todayReturns {
+            for entry in record.items {
+                let key = "\(entry.materialId ?? entry.materialName)|\(entry.unit)"
+                let revenue = roundMoney(entry.netAmount)
+                let cost = roundMoney(entry.costAmount)
+
+                if var existing = totals[key] {
+                    existing.quantity = roundMoney(existing.quantity - entry.quantity)
+                    existing.revenue = roundMoney(existing.revenue - revenue)
+                    existing.cost = roundMoney(existing.cost - cost)
+                    totals[key] = existing
+                } else {
+                    totals[key] = TodaySoldItem(
+                        id: key,
+                        name: entry.materialName,
+                        unit: entry.unit,
+                        quantity: -entry.quantity,
+                        revenue: -revenue,
+                        cost: -cost
+                    )
+                }
+            }
+        }
+
         return totals.values.sorted { $0.revenue > $1.revenue }
     }
 
@@ -84,6 +118,10 @@ struct TodayView: View {
         roundMoney(todayInvoices.reduce(0) { $0 + $1.remainingValue })
     }
 
+    private var totalReturned: Double {
+        roundMoney(todayReturns.reduce(0) { $0 + $1.totalValue })
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -103,7 +141,9 @@ struct TodayView: View {
                         SummaryCard(
                             title: "Doanh thu",
                             value: Formatters.money(totalRevenue),
-                            subtitle: "\(todayInvoices.count) hóa đơn",
+                            subtitle: totalReturned > 0
+                                ? "\(todayInvoices.count) hóa đơn · Trả \(Formatters.money(totalReturned))"
+                                : "\(todayInvoices.count) hóa đơn",
                             icon: "chart.line.uptrend.xyaxis",
                             color: AppTheme.primary
                         )
@@ -199,8 +239,10 @@ struct TodayView: View {
         do {
             async let invoicesTask = invoiceService.fetchInvoices()
             async let materialsTask = materialService.fetchMaterials()
+            async let returnsTask = returnService.fetchAllReturnRecords()
             invoices = try await invoicesTask
             materials = (try? await materialsTask) ?? []
+            returnRecords = (try? await returnsTask) ?? []
         } catch {
             if !error.isCancellation {
                 self.error = error.userFacingMessage
