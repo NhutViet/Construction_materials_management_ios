@@ -103,6 +103,7 @@ struct MainTabView: View {
                 switch screen {
                 case "profile": activeMenuPage = .profile
                 case "profileEdit": activeMenuPage = .profile
+                case "today": activeMenuPage = .today
                 case "customers": activeMenuPage = .customers
                 case "payments": activeMenuPage = .payments
                 case "revenue": activeMenuPage = .revenue
