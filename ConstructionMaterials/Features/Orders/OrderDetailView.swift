@@ -172,6 +172,9 @@ struct OrderDetailView: View {
                 value: PaymentStatus.text(invoice.paymentStatus),
                 valueColor: PaymentStatus.color(invoice.paymentStatus)
             )
+            if let notes = invoice.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
+                DetailInfoRow(label: "Ghi chú", value: notes)
+            }
         }
         .appCard()
     }
