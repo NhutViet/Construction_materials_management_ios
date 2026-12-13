@@ -177,7 +177,8 @@ struct OrderDetailView: View {
     }
 
     private func totalsCard(_ invoice: Invoice) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let discount = discountValue(for: invoice)
+        return VStack(alignment: .leading, spacing: 12) {
             Text("Tổng quan")
                 .font(.headline)
 
@@ -189,9 +190,24 @@ struct OrderDetailView: View {
                 DetailMetric(title: "Đã thanh toán", value: Formatters.money(invoice.paidValue), color: AppTheme.success)
                 DetailMetric(title: "Còn lại", value: Formatters.money(invoice.remainingValue), color: AppTheme.danger)
                 DetailMetric(title: "Đã giao", value: Formatters.money(invoice.items.reduce(0) { $0 + ($1.deliveredAmount ?? 0) }), color: AppTheme.info)
+                if discount > 0 {
+                    DetailMetric(title: "Giảm giá", value: "-\(Formatters.money(discount))", color: AppTheme.warning)
+                }
             }
         }
         .appCard()
+    }
+
+    /// Hóa đơn mới lưu số tiền giảm cố định; hóa đơn cũ có thể còn dùng %.
+    private func discountValue(for invoice: Invoice) -> Double {
+        if let amount = invoice.discountAmount, amount > 0 {
+            return roundMoney(amount)
+        }
+        if let rate = invoice.discountRate, rate > 0 {
+            let subtotal = invoice.subtotal ?? roundMoney(invoice.items.reduce(0) { $0 + $1.totalPrice })
+            return roundMoney(subtotal * rate / 100)
+        }
+        return 0
     }
 
     private func itemsSection(_ invoice: Invoice) -> some View {
