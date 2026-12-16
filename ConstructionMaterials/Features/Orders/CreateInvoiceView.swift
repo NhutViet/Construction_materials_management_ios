@@ -10,6 +10,8 @@ struct CreateInvoiceView: View {
     @State private var selectedMaterialId = ""
     @State private var quantity: Double = 1
     @State private var drafts: [InvoiceDraftItem] = []
+    @State private var showMaterialPicker = false
+    @State private var materialSearch = ""
 
     @State private var customerName = ""
     @State private var customerPhone = ""
@@ -30,6 +32,17 @@ struct CreateInvoiceView: View {
 
     private var activeMaterials: [Material] {
         materials.filter(\.isAvailable)
+    }
+
+    private var filteredActiveMaterials: [Material] {
+        let query = materialSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return activeMaterials }
+        return activeMaterials.filter { material in
+            material.name.localizedCaseInsensitiveContains(query)
+                || (material.category ?? "").localizedCaseInsensitiveContains(query)
+                || (material.supplier ?? "").localizedCaseInsensitiveContains(query)
+                || (material.unit ?? "").localizedCaseInsensitiveContains(query)
+        }
     }
 
     private var selectedMaterial: Material? {
@@ -90,16 +103,32 @@ struct CreateInvoiceView: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         } else {
-                            FormPickerRow(title: "Vật tư") {
-                                Picker("", selection: $selectedMaterialId) {
-                                    ForEach(activeMaterials) { material in
-                                        Text("\(material.name) · \(Formatters.money(material.priceValue))")
-                                            .tag(material.id)
+                            Button {
+                                materialSearch = ""
+                                showMaterialPicker = true
+                            } label: {
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text("Vật tư")
+                                            .font(.caption.weight(.medium))
+                                            .foregroundStyle(.secondary)
+                                        Text(selectedMaterial?.name ?? "Chọn vật tư")
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(selectedMaterial == nil ? Color.secondary : Color.primary)
                                     }
+                                    Spacer()
+                                    Image(systemName: "magnifyingglass")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(AppTheme.primary)
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
                                 }
-                                .labelsHidden()
-                                .tint(AppTheme.primary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 11)
+                                .background(AppTheme.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             }
+                            .buttonStyle(.plain)
 
                             if let material = selectedMaterial {
                                 HStack {
@@ -275,6 +304,70 @@ struct CreateInvoiceView: View {
             .interactiveDismissDisabled(isSaving)
             .task { await loadMaterials() }
         }
+        .sheet(isPresented: $showMaterialPicker) {
+            materialPicker
+        }
+    }
+
+    private var materialPicker: some View {
+        NavigationStack {
+            Group {
+                if filteredActiveMaterials.isEmpty {
+                    EmptyStateView(
+                        icon: "shippingbox",
+                        title: "Không tìm thấy vật tư",
+                        message: "Thử tên khác, danh mục hoặc nhà cung cấp."
+                    )
+                } else {
+                    List(filteredActiveMaterials) { material in
+                        Button {
+                            selectedMaterialId = material.id
+                            materialSearch = ""
+                            showMaterialPicker = false
+                        } label: {
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(material.name)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                    Text("\(Formatters.money(material.priceValue)) / \(material.unitValue) · Tồn \(Formatters.number(material.quantityValue)) \(material.unitValue)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    if let category = material.category, !category.isEmpty {
+                                        Text(category)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                if material.id == selectedMaterialId {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(AppTheme.primary)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .listStyle(.plain)
+                }
+            }
+            .navigationTitle("Chọn vật tư")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(
+                text: $materialSearch,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Tìm tên, danh mục, nhà cung cấp"
+            )
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Đóng") {
+                        showMaterialPicker = false
+                    }
+                }
+            }
+        }
+        .presentationDetents([.large])
     }
 
     private func addDraft() {
