@@ -12,15 +12,12 @@ struct MainTabView: View {
     @State private var showSideMenu = false
     @State private var activeMenuPage: SideMenuPage?
 
-    private let mainTabs = ["dashboard", "orders", "stockIn", "deliveryHistory", "inventory"]
-
     var body: some View {
         ZStack(alignment: .leading) {
             TabView(selection: $selectedTab) {
                 NavigationStack {
                     DashboardView()
                         .sideMenuToolbar()
-                        .mainTabSwipe(selectedTab: $selectedTab, tabs: mainTabs, isEnabled: !showSideMenu)
                 }
                 .tabItem { Label("Tổng quan", systemImage: "chart.bar.fill") }
                 .tag("dashboard")
@@ -28,7 +25,6 @@ struct MainTabView: View {
                 NavigationStack {
                     OrdersView()
                         .sideMenuToolbar()
-                        .mainTabSwipe(selectedTab: $selectedTab, tabs: mainTabs, isEnabled: !showSideMenu)
                 }
                 .tabItem { Label("Đơn hàng", systemImage: "doc.text.fill") }
                 .tag("orders")
@@ -36,7 +32,6 @@ struct MainTabView: View {
                 NavigationStack {
                     StockInListView()
                         .sideMenuToolbar()
-                        .mainTabSwipe(selectedTab: $selectedTab, tabs: mainTabs, isEnabled: !showSideMenu)
                 }
                 .tabItem { Label("Nhập hàng", systemImage: "tray.and.arrow.down.fill") }
                 .tag("stockIn")
@@ -44,7 +39,6 @@ struct MainTabView: View {
                 NavigationStack {
                     DeliveryHistoryView()
                         .sideMenuToolbar()
-                        .mainTabSwipe(selectedTab: $selectedTab, tabs: mainTabs, isEnabled: !showSideMenu)
                 }
                 .tabItem { Label("Lịch sử", systemImage: "clock.arrow.circlepath") }
                 .tag("deliveryHistory")
@@ -52,7 +46,6 @@ struct MainTabView: View {
                 NavigationStack {
                     InventoryView()
                         .sideMenuToolbar()
-                        .mainTabSwipe(selectedTab: $selectedTab, tabs: mainTabs, isEnabled: !showSideMenu)
                 }
                 .tabItem { Label("Hàng hoá", systemImage: "shippingbox.fill") }
                 .tag("inventory")
@@ -139,33 +132,5 @@ struct MainTabView: View {
         withAnimation(.easeOut(duration: 0.2)) {
             showSideMenu = false
         }
-    }
-}
-
-private extension View {
-    /// Vuốt ngang trên trang chính để chuyển tab. Bỏ qua vuốt từ mép trái
-    /// để không giành cử chỉ vuốt quay lại của NavigationStack.
-    func mainTabSwipe(selectedTab: Binding<String>, tabs: [String], isEnabled: Bool) -> some View {
-        simultaneousGesture(
-            DragGesture(minimumDistance: 40)
-                .onEnded { value in
-                    guard isEnabled else { return }
-                    let horizontal = value.translation.width
-                    let vertical = value.translation.height
-                    guard abs(horizontal) > 60, abs(horizontal) > abs(vertical) * 1.4 else { return }
-                    guard value.startLocation.x > 24 else { return }
-                    guard let index = tabs.firstIndex(of: selectedTab.wrappedValue) else { return }
-
-                    if horizontal < 0, index < tabs.count - 1 {
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            selectedTab.wrappedValue = tabs[index + 1]
-                        }
-                    } else if horizontal > 0, index > 0 {
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            selectedTab.wrappedValue = tabs[index - 1]
-                        }
-                    }
-                }
-        )
     }
 }
