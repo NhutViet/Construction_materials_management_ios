@@ -6,7 +6,7 @@ struct MainTabView: View {
 
     @State private var selectedTab: String = {
         let tab = ProcessInfo.processInfo.environment["IOS_TEST_TAB"] ?? "dashboard"
-        let validTabs = ["dashboard", "orders", "stockIn", "deliveryHistory", "inventory"]
+        let validTabs = ["dashboard", "stockIn", "orders", "today", "inventory"]
         return validTabs.contains(tab) ? tab : "dashboard"
     }()
     @State private var showSideMenu = false
@@ -23,13 +23,6 @@ struct MainTabView: View {
                 .tag("dashboard")
 
                 NavigationStack {
-                    OrdersView()
-                        .sideMenuToolbar()
-                }
-                .tabItem { Label("Đơn hàng", systemImage: "doc.text.fill") }
-                .tag("orders")
-
-                NavigationStack {
                     StockInListView()
                         .sideMenuToolbar()
                 }
@@ -37,11 +30,18 @@ struct MainTabView: View {
                 .tag("stockIn")
 
                 NavigationStack {
-                    DeliveryHistoryView()
+                    OrdersView()
                         .sideMenuToolbar()
                 }
-                .tabItem { Label("Lịch sử", systemImage: "clock.arrow.circlepath") }
-                .tag("deliveryHistory")
+                .tabItem { Label("Đơn hàng", systemImage: "doc.text.fill") }
+                .tag("orders")
+
+                NavigationStack {
+                    TodayView()
+                        .sideMenuToolbar()
+                }
+                .tabItem { Label("Hôm nay", systemImage: "sun.max.fill") }
+                .tag("today")
 
                 NavigationStack {
                     InventoryView()
