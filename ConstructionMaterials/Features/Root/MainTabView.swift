@@ -94,9 +94,12 @@ struct MainTabView: View {
             }
         }
         .task {
-            let granted = await DeliveryReminderService.shared.requestAuthorization()
-            if granted {
-                await DeliveryReminderService.shared.syncReminders()
+            let skipNotifications = ProcessInfo.processInfo.environment["IOS_TEST_SKIP_NOTIFICATIONS"] == "1"
+            if !skipNotifications {
+                let granted = await DeliveryReminderService.shared.requestAuthorization()
+                if granted {
+                    await DeliveryReminderService.shared.syncReminders()
+                }
             }
             #if DEBUG
             if let screen = ProcessInfo.processInfo.environment["IOS_TEST_SCREEN"] {
