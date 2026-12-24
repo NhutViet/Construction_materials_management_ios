@@ -48,6 +48,7 @@ struct FormField: View {
                 TextField(placeholder, text: $text, axis: axis)
                     .font(.subheadline)
                     .keyboardType(keyboard)
+                    .textInputAutocapitalization(.words)
                     .lineLimit(lineLimit)
             }
             .padding(.horizontal, 12)
