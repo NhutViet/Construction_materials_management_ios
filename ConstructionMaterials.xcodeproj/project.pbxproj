@@ -45,7 +45,6 @@
 		A10222467B938069C05C1064 /* OrderRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C59478253EA277D7B00ED18 /* OrderRow.swift */; };
 		A265D1EE38516CF679BAD7A3 /* Invoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050D92A5DDF85B932681CAF8 /* Invoice.swift */; };
 		A7F9514EBDA948C3F3EEEF4A /* SideMenuEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1259BB2C59C6A8316AD9A0A3 /* SideMenuEnvironment.swift */; };
-		A8E34333FB3A02BA191235FF /* RevenueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC9F9CEA8150CD200355FD00 /* RevenueView.swift */; };
 		AC5FF880B53D137CC490727D /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DCE7D403BEE4B8FDD29F7D2 /* Theme.swift */; };
 		ACE081E5324EC1CD28683595 /* DeliveryHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66904AEB063BF7D2CB30A721 /* DeliveryHistoryView.swift */; };
 		B06909AFD16D58CF64CA29E3 /* SectionHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 998569FE96BF456BA1C2FFD4 /* SectionHeader.swift */; };
@@ -140,7 +139,6 @@
 		DB4E1B0DF1E451954B45850B /* OrderPaymentHistorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrderPaymentHistorySheet.swift; sourceTree = "<group>"; };
 		DBA29F9415AA6743734EE799 /* CustomerSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomerSummary.swift; sourceTree = "<group>"; };
 		DBECF31B32CE01F7CDF54B2A /* Material.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Material.swift; sourceTree = "<group>"; };
-		DC9F9CEA8150CD200355FD00 /* RevenueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevenueView.swift; sourceTree = "<group>"; };
 		E1A64C037A365CC7A43FDC48 /* DeliveryReminderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeliveryReminderService.swift; sourceTree = "<group>"; };
 		E1F098B9FAB4301AD0E17AAC /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		E63E5D8504946B71E80FCE99 /* StockInService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockInService.swift; sourceTree = "<group>"; };
@@ -223,7 +221,6 @@
 				04E65B1F1407D0FC99E20F3E /* Orders */,
 				06BF537B5F61CC375FE9060A /* Payments */,
 				9C63A7EE890D679571948A7F /* Profile */,
-				65748C30B5E801147748FF93 /* Revenue */,
 				B571E771486E97CEB317F796 /* Root */,
 				DE67E638E36B2DF131D33B89 /* StockIn */,
 				F344F06D7F1B1EF45F09934C /* Today */,
@@ -264,14 +261,6 @@
 				CCCB2B4A842626095E1FEF08 /* AuthStore.swift */,
 			);
 			path = Stores;
-			sourceTree = "<group>";
-		};
-		65748C30B5E801147748FF93 /* Revenue */ = {
-			isa = PBXGroup;
-			children = (
-				DC9F9CEA8150CD200355FD00 /* RevenueView.swift */,
-			);
-			path = Revenue;
 			sourceTree = "<group>";
 		};
 		7D37D8233D948E14AC5BF372 /* Shared */ = {
@@ -550,7 +539,6 @@
 				B3F62B99EB9B03CF6EA71A12 /* ReturnRecord.swift in Sources */,
 				946D7FA1BDE9FFB08B3855DC /* ReturnService.swift in Sources */,
 				C242F9ED9F91A26D77A1F6D3 /* ReturnSheet.swift in Sources */,
-				A8E34333FB3A02BA191235FF /* RevenueView.swift in Sources */,
 				6C6FBC8854B9E8CBBB880671 /* RootView.swift in Sources */,
 				B06909AFD16D58CF64CA29E3 /* SectionHeader.swift in Sources */,
 				A7F9514EBDA948C3F3EEEF4A /* SideMenuEnvironment.swift in Sources */,

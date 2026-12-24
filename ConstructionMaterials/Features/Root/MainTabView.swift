@@ -110,7 +110,6 @@ struct MainTabView: View {
                 case "deliveryHistory": activeMenuPage = .deliveryHistory
                 case "customers": activeMenuPage = .customers
                 case "payments": activeMenuPage = .payments
-                case "revenue": activeMenuPage = .revenue
                 case "sideMenu": showSideMenu = true
                 default: break
                 }

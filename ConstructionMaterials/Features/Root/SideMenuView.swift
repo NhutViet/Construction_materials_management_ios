@@ -5,7 +5,6 @@ enum SideMenuPage: String, CaseIterable, Identifiable {
     case deliveryHistory
     case customers
     case payments
-    case revenue
 
     var id: String { rawValue }
 
@@ -15,7 +14,6 @@ enum SideMenuPage: String, CaseIterable, Identifiable {
         case .deliveryHistory: return "Lịch sử giao hàng"
         case .customers: return "Khách hàng"
         case .payments: return "Lịch sử thanh toán"
-        case .revenue: return "Báo cáo doanh thu"
         }
     }
 
@@ -25,7 +23,6 @@ enum SideMenuPage: String, CaseIterable, Identifiable {
         case .deliveryHistory: return "clock.arrow.circlepath"
         case .customers: return "person.2.fill"
         case .payments: return "creditcard.fill"
-        case .revenue: return "chart.line.uptrend.xyaxis"
         }
     }
 
@@ -36,7 +33,6 @@ enum SideMenuPage: String, CaseIterable, Identifiable {
         case .deliveryHistory: DeliveryHistoryView()
         case .customers: CustomersView()
         case .payments: PaymentHistoryView()
-        case .revenue: RevenueView()
         }
     }
 }
@@ -122,7 +118,7 @@ struct SideMenuView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 menuSection(title: "TÀI KHOẢN", pages: [.profile])
-                menuSection(title: "BÁO CÁO", pages: [.deliveryHistory, .revenue])
+                menuSection(title: "BÁO CÁO", pages: [.deliveryHistory])
                 menuSection(title: "QUẢN LÝ", pages: [.customers, .payments])
             }
             .padding(.horizontal, 16)
