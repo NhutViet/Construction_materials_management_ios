@@ -260,22 +260,15 @@ struct DashboardView: View {
     }
 
     private var monthlySummaries: [DashboardMonthSummary] {
-        let shortFormatter = DateFormatter()
-        shortFormatter.locale = Locale(identifier: "vi_VN")
-        shortFormatter.dateFormat = "MM/yy"
-        let titleFormatter = DateFormatter()
-        titleFormatter.locale = Locale(identifier: "vi_VN")
-        titleFormatter.dateFormat = "MM/yyyy"
-
-        // Lấy 7 tháng để tháng đầu tiên trong 6 tháng vẫn có tháng trước để so sánh.
+        // Lấy 13 tháng để tháng đầu tiên trong 12 tháng vẫn có tháng trước để so sánh.
         var raw: [DashboardMonthRaw] = []
         let now = Date()
-        for offset in stride(from: 6, through: 0, by: -1) {
+        for offset in stride(from: 12, through: 0, by: -1) {
             guard let monthDate = calendar.date(byAdding: .month, value: -offset, to: now),
                   let interval = calendar.dateInterval(of: .month, for: monthDate) else {
                 continue
             }
-            let monthTitle = titleFormatter.string(from: monthDate)
+            let monthTitle = DashboardDateFormat.monthYear.string(from: monthDate)
             let orders = activeInvoices.filter { isDate($0.createdAt, in: interval) }
             let returns = returnRecords.filter {
                 isDate($0.returnDate ?? $0.createdAt, in: interval)
@@ -283,7 +276,7 @@ struct DashboardView: View {
             raw.append(
                 DashboardMonthRaw(
                     start: interval.start,
-                    shortLabel: shortFormatter.string(from: monthDate),
+                    shortLabel: DashboardDateFormat.shortMonth.string(from: monthDate),
                     title: "Tháng \(monthTitle)",
                     periodName: "tháng \(monthTitle)",
                     revenue: revenue(in: interval),
@@ -294,7 +287,7 @@ struct DashboardView: View {
             )
         }
 
-        return Array(raw.suffix(6)).map { item in
+        return Array(raw.suffix(12)).map { item in
             let previous: DashboardMonthRaw? = {
                 guard let index = raw.firstIndex(where: { $0.start == item.start }), index > 0 else {
                     return nil
@@ -617,7 +610,7 @@ struct DashboardView: View {
         } label: {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Doanh thu 6 tháng gần đây")
+                    Text("Doanh thu 12 tháng gần đây")
                         .font(.headline)
                     Spacer()
                     Image(systemName: "chevron.right")
@@ -627,13 +620,25 @@ struct DashboardView: View {
 
                 Chart(monthlySummaries) { point in
                     BarMark(
-                        x: .value("Tháng", point.shortLabel),
+                        x: .value("Tháng", point.id, unit: .month),
                         y: .value("Doanh thu", max(0, point.revenue))
                     )
                     .foregroundStyle(AppTheme.primary.gradient)
-                    .cornerRadius(6)
+                    .cornerRadius(4)
                 }
                 .frame(height: 180)
+                .chartXAxis {
+                    AxisMarks(values: monthAxisDates(monthlySummaries)) { value in
+                        AxisGridLine()
+                        AxisTick()
+                        AxisValueLabel {
+                            if let date = value.as(Date.self) {
+                                Text(DashboardDateFormat.shortMonth.string(from: date))
+                                    .font(.caption2)
+                            }
+                        }
+                    }
+                }
                 .chartYAxis {
                     AxisMarks(position: .leading) { value in
                         AxisGridLine()
@@ -825,6 +830,29 @@ private struct DashboardMaterialSale: Identifiable {
     var revenue: Double
 }
 
+private enum DashboardDateFormat {
+    static let shortMonth: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "vi_VN")
+        formatter.dateFormat = "MM/yy"
+        return formatter
+    }()
+
+    static let monthYear: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "vi_VN")
+        formatter.dateFormat = "MM/yyyy"
+        return formatter
+    }()
+}
+
+/// Chọn nhãn trục X cách 2 tháng, bắt đầu từ tháng gần nhất để tháng hiện tại luôn có nhãn.
+private func monthAxisDates(_ summaries: [DashboardMonthSummary]) -> [Date] {
+    guard !summaries.isEmpty else { return [] }
+    let indices = stride(from: summaries.count - 1, through: 0, by: -2).reversed()
+    return indices.map { summaries[$0].id }
+}
+
 private struct DashboardMonthRaw {
     let start: Date
     let shortLabel: String
@@ -898,13 +926,13 @@ private struct RevenueMonthlyDetailView: View {
         }
         .contentMargins(.bottom, 80, for: .scrollContent)
         .background(AppTheme.background.ignoresSafeArea())
-        .navigationTitle("Doanh thu 6 tháng")
+        .navigationTitle("Doanh thu 12 tháng")
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private var overviewCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Tổng doanh thu 6 tháng")
+            Text("Tổng doanh thu 12 tháng")
                 .font(.subheadline.weight(.semibold))
 
             Text(Formatters.money(totalRevenue))
@@ -948,7 +976,7 @@ private struct RevenueMonthlyDetailView: View {
                     }
                 }
             } else {
-                Text("Chưa phát sinh doanh thu trong 6 tháng gần đây.")
+                Text("Chưa phát sinh doanh thu trong 12 tháng gần đây.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -959,17 +987,29 @@ private struct RevenueMonthlyDetailView: View {
 
     private var chartCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Biểu đồ 6 tháng")
+            SectionHeader(title: "Biểu đồ 12 tháng")
 
             Chart(summaries) { point in
                 BarMark(
-                    x: .value("Tháng", point.shortLabel),
+                    x: .value("Tháng", point.id, unit: .month),
                     y: .value("Doanh thu", max(0, point.revenue))
                 )
                 .foregroundStyle(AppTheme.primary.gradient)
-                .cornerRadius(6)
+                .cornerRadius(4)
             }
             .frame(height: 190)
+            .chartXAxis {
+                AxisMarks(values: monthAxisDates(summaries)) { value in
+                    AxisGridLine()
+                    AxisTick()
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) {
+                            Text(DashboardDateFormat.shortMonth.string(from: date))
+                                .font(.caption2)
+                        }
+                    }
+                }
+            }
             .chartYAxis {
                 AxisMarks(position: .leading) { value in
                     AxisGridLine()
@@ -1040,6 +1080,13 @@ private struct RevenueMonthlyDetailView: View {
 private struct DashboardMonthCard: View {
     let summary: DashboardMonthSummary
 
+    private var hasActivity: Bool {
+        abs(summary.revenue) > 0.5
+            || abs(summary.cost) > 0.5
+            || summary.orderCount > 0
+            || summary.returnTotal > 0.5
+    }
+
     private var comparison: (icon: String, text: String, color: Color) {
         guard let previous = summary.previousRevenue,
               let previousPeriod = summary.previousPeriodName else {
@@ -1108,32 +1155,34 @@ private struct DashboardMonthCard: View {
             .padding(.vertical, 8)
             .background(info.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-            LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-                spacing: 8
-            ) {
-                metric(
-                    title: "Giá vốn",
-                    value: Formatters.money(summary.cost),
-                    color: AppTheme.info
-                )
-                metric(
-                    title: "Lợi nhuận gộp",
-                    value: Formatters.money(summary.profit),
-                    color: summary.profit >= 0 ? AppTheme.success : AppTheme.danger
-                )
-                metric(
-                    title: "Trả hàng",
-                    value: Formatters.money(summary.returnTotal),
-                    color: summary.returnTotal > 0 ? AppTheme.warning : AppTheme.muted
-                )
-                metric(
-                    title: "Doanh thu/đơn",
-                    value: summary.orderCount > 0
-                        ? Formatters.money(roundMoney(summary.revenue / Double(summary.orderCount)))
-                        : "—",
-                    color: AppTheme.primary
-                )
+            if hasActivity {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                    spacing: 8
+                ) {
+                    metric(
+                        title: "Giá vốn",
+                        value: Formatters.money(summary.cost),
+                        color: AppTheme.info
+                    )
+                    metric(
+                        title: "Lợi nhuận gộp",
+                        value: Formatters.money(summary.profit),
+                        color: summary.profit >= 0 ? AppTheme.success : AppTheme.danger
+                    )
+                    metric(
+                        title: "Trả hàng",
+                        value: Formatters.money(summary.returnTotal),
+                        color: summary.returnTotal > 0 ? AppTheme.warning : AppTheme.muted
+                    )
+                    metric(
+                        title: "Doanh thu/đơn",
+                        value: summary.orderCount > 0
+                            ? Formatters.money(roundMoney(summary.revenue / Double(summary.orderCount)))
+                            : "—",
+                        color: AppTheme.primary
+                    )
+                }
             }
         }
         .appCard(padding: 14)
