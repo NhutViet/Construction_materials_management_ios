@@ -26,10 +26,6 @@ struct DashboardView: View {
         invoices.filter { !$0.isCancelled }
     }
 
-    private var recentInvoices: [Invoice] {
-        activeInvoices.sorted { ($0.createdAt ?? "") > ($1.createdAt ?? "") }
-    }
-
     private var costByMaterial: [String: Double] {
         Dictionary(uniqueKeysWithValues: materials.map { ($0.id, $0.importCost ?? 0) })
     }
@@ -316,8 +312,6 @@ struct DashboardView: View {
                     if !debtorCustomers.isEmpty {
                         debtorsSection
                     }
-
-                    recentOrdersSection
                 }
             }
             .padding(AppTheme.screenPadding)
@@ -730,34 +724,6 @@ struct DashboardView: View {
                 .foregroundStyle(.tertiary)
         }
         .contentShape(Rectangle())
-    }
-
-    // MARK: - Đơn gần đây
-
-    private var recentOrdersSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Đơn hàng gần đây")
-
-            let recent = Array(recentInvoices.prefix(5))
-            if recent.isEmpty {
-                EmptyStateView(
-                    icon: "doc.text.magnifyingglass",
-                    title: "Chưa có đơn hàng",
-                    message: "Các hóa đơn mới sẽ xuất hiện tại đây."
-                )
-            } else {
-                VStack(spacing: 12) {
-                    ForEach(recent) { invoice in
-                        NavigationLink {
-                            OrderDetailView(invoiceId: invoice.id)
-                        } label: {
-                            OrderRow(invoice: invoice)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
     }
 
     private func shortMoney(_ value: Double) -> String {
