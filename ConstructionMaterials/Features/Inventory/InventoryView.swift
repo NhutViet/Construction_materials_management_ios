@@ -234,6 +234,8 @@ private struct MaterialRow: View {
                 Spacer()
                 if material.isInactive {
                     StatusChip(text: "Ngừng hoạt động", color: AppTheme.muted)
+                } else if material.quantityValue <= 0 {
+                    StatusChip(text: "Hết hàng", color: AppTheme.danger)
                 } else if material.isLowStock {
                     StatusChip(text: "Tồn kho thấp", color: AppTheme.warning)
                 }
@@ -255,7 +257,11 @@ private struct MaterialRow: View {
                         .foregroundStyle(.secondary)
                     Text("\(Formatters.number(material.quantityValue)) \(material.unitValue)")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(material.isLowStock ? AppTheme.warning : AppTheme.success)
+                        .foregroundStyle(
+                            material.quantityValue <= 0
+                                ? AppTheme.danger
+                                : (material.isLowStock ? AppTheme.warning : AppTheme.success)
+                        )
                 }
             }
 
