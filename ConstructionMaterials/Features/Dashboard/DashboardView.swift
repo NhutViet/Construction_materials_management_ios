@@ -259,27 +259,62 @@ struct DashboardView: View {
         topMaterials.map(\.revenue).max() ?? 0
     }
 
-    private var monthlyRevenue: [DashboardMonthPoint] {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "vi_VN")
-        formatter.dateFormat = "MM/yy"
+    private var monthlySummaries: [DashboardMonthSummary] {
+        let shortFormatter = DateFormatter()
+        shortFormatter.locale = Locale(identifier: "vi_VN")
+        shortFormatter.dateFormat = "MM/yy"
+        let titleFormatter = DateFormatter()
+        titleFormatter.locale = Locale(identifier: "vi_VN")
+        titleFormatter.dateFormat = "MM/yyyy"
 
-        var points: [DashboardMonthPoint] = []
+        // Lấy 7 tháng để tháng đầu tiên trong 6 tháng vẫn có tháng trước để so sánh.
+        var raw: [DashboardMonthRaw] = []
         let now = Date()
-        for offset in stride(from: 5, through: 0, by: -1) {
+        for offset in stride(from: 6, through: 0, by: -1) {
             guard let monthDate = calendar.date(byAdding: .month, value: -offset, to: now),
                   let interval = calendar.dateInterval(of: .month, for: monthDate) else {
                 continue
             }
-            points.append(
-                DashboardMonthPoint(
-                    id: interval.start,
-                    label: formatter.string(from: monthDate),
-                    revenue: revenue(in: interval)
+            let monthTitle = titleFormatter.string(from: monthDate)
+            let orders = activeInvoices.filter { isDate($0.createdAt, in: interval) }
+            let returns = returnRecords.filter {
+                isDate($0.returnDate ?? $0.createdAt, in: interval)
+            }
+            raw.append(
+                DashboardMonthRaw(
+                    start: interval.start,
+                    shortLabel: shortFormatter.string(from: monthDate),
+                    title: "Tháng \(monthTitle)",
+                    periodName: "tháng \(monthTitle)",
+                    revenue: revenue(in: interval),
+                    cost: cost(in: interval),
+                    orderCount: orders.count,
+                    returnTotal: roundMoney(returns.reduce(0) { $0 + $1.totalValue })
                 )
             )
         }
-        return points
+
+        return Array(raw.suffix(6)).map { item in
+            let previous: DashboardMonthRaw? = {
+                guard let index = raw.firstIndex(where: { $0.start == item.start }), index > 0 else {
+                    return nil
+                }
+                return raw[index - 1]
+            }()
+            return DashboardMonthSummary(
+                id: item.start,
+                shortLabel: item.shortLabel,
+                title: item.title,
+                periodName: item.periodName,
+                revenue: item.revenue,
+                cost: item.cost,
+                profit: roundMoney(item.revenue - item.cost),
+                orderCount: item.orderCount,
+                returnTotal: item.returnTotal,
+                previousRevenue: previous?.revenue,
+                previousPeriodName: previous?.periodName
+            )
+        }
     }
 
     // MARK: - Body
@@ -577,35 +612,55 @@ struct DashboardView: View {
     // MARK: - Biểu đồ
 
     private var revenueChartCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Doanh thu 6 tháng gần đây")
+        NavigationLink {
+            RevenueMonthlyDetailView(summaries: monthlySummaries)
+        } label: {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("Doanh thu 6 tháng gần đây")
+                        .font(.headline)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
 
-            Chart(monthlyRevenue) { point in
-                BarMark(
-                    x: .value("Tháng", point.label),
-                    y: .value("Doanh thu", max(0, point.revenue))
-                )
-                .foregroundStyle(AppTheme.primary.gradient)
-                .cornerRadius(6)
-            }
-            .frame(height: 180)
-            .chartYAxis {
-                AxisMarks(position: .leading) { value in
-                    AxisGridLine()
-                    AxisValueLabel {
-                        if let amount = value.as(Double.self) {
-                            Text(shortMoney(amount))
-                                .font(.caption2)
+                Chart(monthlySummaries) { point in
+                    BarMark(
+                        x: .value("Tháng", point.shortLabel),
+                        y: .value("Doanh thu", max(0, point.revenue))
+                    )
+                    .foregroundStyle(AppTheme.primary.gradient)
+                    .cornerRadius(6)
+                }
+                .frame(height: 180)
+                .chartYAxis {
+                    AxisMarks(position: .leading) { value in
+                        AxisGridLine()
+                        AxisValueLabel {
+                            if let amount = value.as(Double.self) {
+                                Text(shortMoney(amount))
+                                    .font(.caption2)
+                            }
                         }
                     }
                 }
-            }
 
-            Text("Doanh thu đã trừ hàng trả trong từng tháng.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Text("Đã trừ hàng trả trong từng tháng.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text("Xem chi tiết")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(AppTheme.primary)
+                }
+            }
+            .appCard()
+            .contentShape(Rectangle())
         }
-        .appCard()
+        .buttonStyle(.plain)
+        .accessibilityHint("Xem chi tiết và so sánh doanh thu từng tháng")
     }
 
     // MARK: - Top vật liệu
@@ -770,8 +825,334 @@ private struct DashboardMaterialSale: Identifiable {
     var revenue: Double
 }
 
-private struct DashboardMonthPoint: Identifiable {
-    let id: Date
-    let label: String
+private struct DashboardMonthRaw {
+    let start: Date
+    let shortLabel: String
+    let title: String
+    let periodName: String
     let revenue: Double
+    let cost: Double
+    let orderCount: Int
+    let returnTotal: Double
+}
+
+private struct DashboardMonthSummary: Identifiable {
+    let id: Date
+    let shortLabel: String
+    let title: String
+    let periodName: String
+    let revenue: Double
+    let cost: Double
+    let profit: Double
+    let orderCount: Int
+    let returnTotal: Double
+    let previousRevenue: Double?
+    let previousPeriodName: String?
+}
+
+private struct RevenueMonthlyDetailView: View {
+    let summaries: [DashboardMonthSummary]
+
+    private var totalRevenue: Double {
+        roundMoney(summaries.reduce(0) { $0 + $1.revenue })
+    }
+
+    private var averageRevenue: Double {
+        summaries.isEmpty ? 0 : roundMoney(totalRevenue / Double(summaries.count))
+    }
+
+    private var activeMonthCount: Int {
+        summaries.filter { $0.revenue > 0.5 }.count
+    }
+
+    private var highestMonth: DashboardMonthSummary? {
+        summaries.max { $0.revenue < $1.revenue }
+    }
+
+    private var lowestMonth: DashboardMonthSummary? {
+        summaries.min { $0.revenue < $1.revenue }
+    }
+
+    private var orderedSummaries: [DashboardMonthSummary] {
+        summaries.sorted { $0.id > $1.id }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                overviewCard
+                chartCard
+
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "Chi tiết từng tháng")
+                    Text("So sánh doanh thu mỗi tháng với tháng liền trước.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+
+                    ForEach(orderedSummaries) { summary in
+                        DashboardMonthCard(summary: summary)
+                    }
+                }
+            }
+            .padding(AppTheme.screenPadding)
+        }
+        .contentMargins(.bottom, 80, for: .scrollContent)
+        .background(AppTheme.background.ignoresSafeArea())
+        .navigationTitle("Doanh thu 6 tháng")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var overviewCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Tổng doanh thu 6 tháng")
+                .font(.subheadline.weight(.semibold))
+
+            Text(Formatters.money(totalRevenue))
+                .font(.title.weight(.bold))
+                .foregroundStyle(totalRevenue >= 0 ? AppTheme.primary : AppTheme.danger)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+
+            if totalRevenue != 0 || activeMonthCount > 0 {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                    spacing: 10
+                ) {
+                    overviewMetric(
+                        title: "Trung bình/tháng",
+                        value: Formatters.money(averageRevenue),
+                        detail: nil,
+                        color: AppTheme.info
+                    )
+                    overviewMetric(
+                        title: "Tháng có doanh thu",
+                        value: "\(activeMonthCount)/\(summaries.count)",
+                        detail: nil,
+                        color: AppTheme.info
+                    )
+                    if let highestMonth {
+                        overviewMetric(
+                            title: "Tháng cao nhất",
+                            value: highestMonth.shortLabel,
+                            detail: Formatters.money(highestMonth.revenue),
+                            color: AppTheme.success
+                        )
+                    }
+                    if let lowestMonth {
+                        overviewMetric(
+                            title: "Tháng thấp nhất",
+                            value: lowestMonth.shortLabel,
+                            detail: Formatters.money(lowestMonth.revenue),
+                            color: AppTheme.warning
+                        )
+                    }
+                }
+            } else {
+                Text("Chưa phát sinh doanh thu trong 6 tháng gần đây.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .appCard()
+    }
+
+    private var chartCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Biểu đồ 6 tháng")
+
+            Chart(summaries) { point in
+                BarMark(
+                    x: .value("Tháng", point.shortLabel),
+                    y: .value("Doanh thu", max(0, point.revenue))
+                )
+                .foregroundStyle(AppTheme.primary.gradient)
+                .cornerRadius(6)
+            }
+            .frame(height: 190)
+            .chartYAxis {
+                AxisMarks(position: .leading) { value in
+                    AxisGridLine()
+                    AxisValueLabel {
+                        if let amount = value.as(Double.self) {
+                            Text(shortMoney(amount))
+                                .font(.caption2)
+                        }
+                    }
+                }
+            }
+
+            Text("Doanh thu đã trừ hàng trả trong từng tháng.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .appCard()
+    }
+
+    private func overviewMetric(
+        title: String,
+        value: String,
+        detail: String?,
+        color: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text(value)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+            if let detail {
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            } else {
+                Text(" ")
+                    .font(.caption2)
+                    .hidden()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func shortMoney(_ value: Double) -> String {
+        if value >= 1_000_000_000 {
+            return String(format: "%.1ftỷ", value / 1_000_000_000)
+        }
+        if value >= 1_000_000 {
+            return String(format: "%.0ftr", value / 1_000_000)
+        }
+        if value >= 1_000 {
+            return String(format: "%.0fk", value / 1_000)
+        }
+        return "\(Int(value))"
+    }
+}
+
+private struct DashboardMonthCard: View {
+    let summary: DashboardMonthSummary
+
+    private var comparison: (icon: String, text: String, color: Color) {
+        guard let previous = summary.previousRevenue,
+              let previousPeriod = summary.previousPeriodName else {
+            return ("minus", "Chưa có dữ liệu tháng trước để so sánh.", AppTheme.muted)
+        }
+
+        let diff = roundMoney(summary.revenue - previous)
+        if previous > 0 {
+            let percent = diff / previous * 100
+            if abs(diff) < 0.5 {
+                return ("arrow.right", "Không đổi so với \(previousPeriod)", AppTheme.muted)
+            }
+            if diff > 0 {
+                return (
+                    "arrow.up.right",
+                    "Tăng \(Formatters.money(diff)) (\(String(format: "%+.1f%%", percent))) so với \(previousPeriod)",
+                    AppTheme.success
+                )
+            }
+            return (
+                "arrow.down.right",
+                "Giảm \(Formatters.money(abs(diff))) (\(String(format: "%.1f%%", percent))) so với \(previousPeriod)",
+                AppTheme.danger
+            )
+        }
+        if summary.revenue > 0.5 {
+            return (
+                "arrow.up.right",
+                "Tăng \(Formatters.money(summary.revenue)) so với \(previousPeriod)",
+                AppTheme.success
+            )
+        }
+        return ("minus", "Không phát sinh doanh thu", AppTheme.muted)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(summary.title)
+                        .font(.headline)
+                    Text("\(summary.orderCount) hóa đơn")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text(Formatters.money(summary.revenue))
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(summary.revenue >= 0 ? AppTheme.primary : AppTheme.danger)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+            }
+
+            let info = comparison
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: info.icon)
+                    .font(.caption.weight(.bold))
+                    .padding(.top, 1)
+                Text(info.text)
+                    .font(.caption.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(info.color)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(info.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                spacing: 8
+            ) {
+                metric(
+                    title: "Giá vốn",
+                    value: Formatters.money(summary.cost),
+                    color: AppTheme.info
+                )
+                metric(
+                    title: "Lợi nhuận gộp",
+                    value: Formatters.money(summary.profit),
+                    color: summary.profit >= 0 ? AppTheme.success : AppTheme.danger
+                )
+                metric(
+                    title: "Trả hàng",
+                    value: Formatters.money(summary.returnTotal),
+                    color: summary.returnTotal > 0 ? AppTheme.warning : AppTheme.muted
+                )
+                metric(
+                    title: "Doanh thu/đơn",
+                    value: summary.orderCount > 0
+                        ? Formatters.money(roundMoney(summary.revenue / Double(summary.orderCount)))
+                        : "—",
+                    color: AppTheme.primary
+                )
+            }
+        }
+        .appCard(padding: 14)
+    }
+
+    private func metric(title: String, value: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 8)
+        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    }
 }
